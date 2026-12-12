@@ -113,9 +113,17 @@ const GMAIL = (function () {
     return li;
   }
 
+  function visible() {
+    if (window.MAILFILTERS) return MAILFILTERS.apply(messages);
+    return messages.slice();
+  }
+
   function emptyText() {
     if (phase === "error") return lastError || "Could not read Gmail.";
-    if (phase === "ready") return "Inbox is empty.";
+    if (phase === "ready") {
+      if (messages.length && !visible().length) return "No mail matches this filter.";
+      return "Inbox is empty.";
+    }
     return "Loading inbox…";
   }
 
@@ -134,9 +142,9 @@ const GMAIL = (function () {
   }
 
   function paint() {
-    const rows = messages.map(messageRow);
-    fill("mail-list", rows);
-    fill("home-mail", rows.slice(0, 4));
+    if (window.MAILFILTERS) MAILFILTERS.paintChips();
+    fill("mail-list", visible().map(messageRow));
+    fill("home-mail", messages.slice(0, 4).map(messageRow));
   }
 
   function paintHome() {
@@ -174,6 +182,7 @@ const GMAIL = (function () {
       id: msg.id,
       threadId: msg.threadId || msg.id,
       sender: senderName(header(msg, "From")),
+      from: decodeRfc2047(header(msg, "From")),
       subject: subjectLine(header(msg, "Subject")),
       when: whenLabel(msg.internalDate)
     };
@@ -229,6 +238,10 @@ const GMAIL = (function () {
       load().catch(function (err) {
         if (err && err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
       });
+    });
+    document.addEventListener("mail-filters", function () {
+      if (phase === "idle") return;
+      paint();
     });
   }
 

@@ -64,6 +64,8 @@
     GMAIL.clear();
     HOME.stop();
     AUTH.signOut();
+    if (window.CALPREFS) CALPREFS.clear();
+    if (window.MAILFILTERS) MAILFILTERS.clearActive();
     suppressPaint = false;
     document.getElementById("sign-out").hidden = true;
     document.getElementById("who").hidden = true;
@@ -176,9 +178,14 @@
     document.getElementById("sign-out").hidden = false;
     document.getElementById("nav").hidden = false;
     document.getElementById("auth-error").hidden = true;
+    MAILFILTERS.paintChips();
     markNav(view);
     showOnly("view-" + view);
-    if (view === "settings") SETTINGS.paintCard();
+    if (view === "settings") {
+      SETTINGS.paintCard();
+      CALPREFS.paint();
+      MAILFILTERS.paintSettings();
+    }
     HOME.start();
     try {
       await MEMBERS.load();
@@ -190,7 +197,7 @@
       }
       noteError(err);
     }
-    const panels = [SHOPPING, CHORES, TODOS, MESSAGES, MEALS, INFO, GMAIL];
+    const panels = [SHOPPING, CHORES, TODOS, MESSAGES, MEALS, INFO, EVENTS, GMAIL];
     for (let i = 0; i < panels.length; i += 1) {
       try {
         await panels[i].load();
@@ -227,6 +234,9 @@
     MEMBERS.bind();
     SCHEDULES.bind();
     CALENDAR.bind();
+    EVENTS.bind();
+    CALPREFS.bind();
+    MAILFILTERS.bind();
     GMAIL.bind();
     SHOPPING.bind();
     CHORES.bind();
@@ -244,7 +254,11 @@
         view = next;
         markNav(view);
         showOnly("view-" + view);
-        if (view === "settings") SETTINGS.paintCard();
+        if (view === "settings") {
+          SETTINGS.paintCard();
+          CALPREFS.paint();
+          MAILFILTERS.paintSettings();
+        }
         if (view === "calendar") {
           CALENDAR.refresh().catch(function (err) {
             if (err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
@@ -283,6 +297,8 @@
       GMAIL.clear();
       HOME.stop();
       AUTH.signOut();
+      CALPREFS.clear();
+      MAILFILTERS.clearActive();
     });
     document.addEventListener("auth-expired", function () {
       view = "home";
@@ -291,6 +307,8 @@
       GMAIL.clear();
       HOME.stop();
       AUTH.signOut();
+      CALPREFS.clear();
+      MAILFILTERS.clearActive();
       const error = document.getElementById("auth-error");
       error.hidden = false;
       error.textContent = "Google sign-in expired. Sign in again.";

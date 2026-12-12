@@ -214,6 +214,28 @@ html[data-theme="dark"] .btn.danger { color: #ffb4ac; border-color: #6a3834; }
 }
 .shift-pill { cursor: pointer; }
 .event-pill small, .shift-pill small { display: block; opacity: 0.8; }
+button.event-pill { cursor: pointer; }
+.list li.is-clickable { cursor: pointer; }
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  min-height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.chip.is-active { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 700; }
+.choice-row { align-items: center; flex-wrap: wrap; }
+.choice-row .check { margin-left: auto; }
 
 .sch-grid { display: grid; gap: 8px; }
 .sch-row {

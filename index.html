@@ -85,7 +85,10 @@
             <p id="clock-date" class="clock-date"></p>
           </article>
           <article class="card">
-            <h2>Today</h2>
+            <div class="card-head">
+              <h2>Today</h2>
+              <button type="button" id="home-add-event" class="btn primary">Add event</button>
+            </div>
             <ul id="today-events" class="list"></ul>
           </article>
           <article class="card">
@@ -130,6 +133,7 @@
             <button type="button" id="cal-next" class="btn">Next</button>
           </div>
           <h2 id="cal-title" class="toolbar-title"></h2>
+          <button type="button" id="cal-add" class="btn primary">Add event</button>
         </div>
         <div id="cal-grid" class="cal-grid"></div>
         <p id="cal-status" class="muted"></p>
@@ -164,6 +168,7 @@
           <button type="button" id="mail-refresh" class="btn">Refresh</button>
         </div>
         <p class="muted">Latest 15 messages in this Google account's inbox. Read only. Each one opens in Gmail. Times are Bangkok time.</p>
+        <div id="mail-chips" class="chips" role="group" aria-label="Mail filters"></div>
         <ul id="mail-list" class="list"></ul>
         <p id="mail-status" class="muted"></p>
       </section>
@@ -258,6 +263,25 @@
           </div>
           <p id="settings-copy-status" class="muted" hidden></p>
         </article>
+        <article class="card">
+          <h2>Calendars</h2>
+          <p class="muted">Show or hide each Google calendar for this account. Hidden calendars stay off Home and Calendar. This choice is saved on this browser for this Google account.</p>
+          <ul id="cal-choice-list" class="list"></ul>
+          <p id="cal-choice-status" class="muted"></p>
+        </article>
+        <article class="card">
+          <h2>Mail filters</h2>
+          <p class="muted">Chips above the inbox. A filter matches when every sender word is in the From line, or every subject word is in the subject. Leave a box blank to skip it. Saved on this browser for this Google account.</p>
+          <form id="filter-form" class="composer">
+            <input id="filter-name" type="text" maxlength="24" placeholder="Filter name" autocomplete="off" required>
+            <input id="filter-from" type="text" maxlength="80" placeholder="Sender words" autocomplete="off">
+            <input id="filter-subject" type="text" maxlength="80" placeholder="Subject words" autocomplete="off">
+            <button type="submit" id="filter-save" class="btn primary">Add filter</button>
+            <button type="button" id="filter-cancel" class="btn ghost" hidden>Cancel</button>
+          </form>
+          <ul id="filter-list" class="list"></ul>
+          <p id="filter-status" class="muted"></p>
+        </article>
       </section>
     </main>
 
@@ -286,6 +310,34 @@
         <div class="dialog-actions">
           <button type="button" id="shift-cancel" class="btn ghost">Cancel</button>
           <button type="submit" class="btn primary" value="save">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="event-dialog">
+      <form id="event-form" method="dialog">
+        <h2 id="event-dialog-title">Add event</h2>
+        <label>Title
+          <input id="event-title" type="text" required maxlength="120" autocomplete="off">
+        </label>
+        <label>Date
+          <input id="event-date" type="date" required>
+        </label>
+        <label>Time
+          <input id="event-time" type="time">
+        </label>
+        <p class="muted">Bangkok time. Leave the time empty for an all-day event.</p>
+        <label>Who
+          <select id="event-who" required></select>
+        </label>
+        <label>Colour
+          <input id="event-colour" type="color" value="#c46b4a">
+        </label>
+        <p id="event-error" class="error" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" id="event-delete" class="btn danger" hidden>Delete</button>
+          <button type="button" id="event-cancel" class="btn ghost">Cancel</button>
+          <button type="submit" id="event-submit" class="btn primary" value="save">Save</button>
         </div>
       </form>
     </dialog>
@@ -321,6 +373,9 @@
   <script src="js/auth.js"></script>
   <script src="js/members.js"></script>
   <script src="js/schedules.js"></script>
+  <script src="js/events.js"></script>
+  <script src="js/calprefs.js"></script>
+  <script src="js/mailfilters.js"></script>
   <script src="js/calendar.js"></script>
   <script src="js/weather.js"></script>
   <script src="js/gmail.js"></script>

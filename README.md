@@ -18,7 +18,7 @@ Weather for Chiang Rai comes from Open-Meteo and needs no key. It shows before a
 
 3. Create an OAuth client ID. Application type: Web application. Under Authorised JavaScript origins add `https://janvanhal.github.io` (no path, no trailing slash). Leave the redirect URI blank. This page signs in with the browser token flow. Copy the client ID.
 
-4. Create a Google Sheet. The ID is the long string in the sheet URL, between `/d/` and `/edit`. Share the sheet with every family member as Editor. The first sign-in creates any missing tabs and their header rows: `members`, `schedules`, `shopping`, `chores`, `todos`, `messages`, `meals`, and `info`. Tabs that already exist are kept, including the original member and schedule columns. You do not need to add those tabs yourself.
+4. Create a Google Sheet. The ID is the long string in the sheet URL, between `/d/` and `/edit`. Share the sheet with every family member as Editor. The first sign-in creates any missing tabs and their header rows: `members`, `schedules`, `shopping`, `chores`, `todos`, `messages`, `meals`, `info`, and `events`. Tabs that already exist are kept, including the original member and schedule columns. You do not need to add those tabs yourself.
 
 5. Open `js/config.js`. Paste the client ID into `CLIENT_ID` and the sheet ID into `SHEET_ID`. Commit and push. Reload https://janvanhal.github.io/family-dashboard/. If either value is still empty, the setup page asks for them.
 
@@ -34,16 +34,17 @@ Settings includes Google setup. It shows whether the values are set, with the Cl
 
 ## What it does
 
-- Home shows today's Bangkok date and time, events from the signed-in person's Google calendars, and who is scheduled to work. It also shows Chiang Rai weather, open chores, open to-dos, today's meals, the latest messages, and a few inbox emails.
-- Calendar merges all of that person's Google calendars. A calendar is coloured with a family member's colour when its id matches that member's Google email. Otherwise it keeps the colour Google gave the calendar. Switch between week and month, and move with Previous, Next, and Today.
+- Home shows today's Bangkok date and time, events from the signed-in person's Google calendars, family events, and who is scheduled to work. Add event on Home writes to the shared family calendar. It also shows Chiang Rai weather, open chores, open to-dos, today's meals, the latest messages, and a few inbox emails.
+- Calendar merges the Google calendars that this account has chosen to show. A calendar is coloured with a family member's colour when its id matches that member's Google email. Otherwise it keeps the colour Google gave the calendar. Family events from the sheet sit beside those Google events, in the colour chosen for the event. Click a family event to edit or delete it. Add event is on the calendar and on Home. Switch between week and month, and move with Previous, Next, and Today.
 - Work is a Monday-to-Sunday grid. Add, edit, or delete a shift. Times are entered and shown in Bangkok time. Tick "Repeat every week" to copy the shift onto the same weekday from that date onward. Editing or deleting a repeating shift changes the whole series.
 - Family is the list of people: name, colour, and Google email. Tick "Also show Brussels time on shifts" for anyone who wants a Europe/Brussels clock on their shifts (this follows daylight saving). Stored in the sheet.
-- Mail shows the latest 15 inbox messages for the signed-in account: sender, subject, and time (Bangkok). Each one opens that email in Gmail in a new tab. Read only.
+- Mail shows the latest 15 inbox messages for the signed-in account: sender, subject, and time (Bangkok). Chips above the list (All, plus filters such as School, Sport, and Work) keep only messages whose sender words or subject words match. Each one opens that email in Gmail in a new tab. Read only.
 - Shop, Chores, and To-dos are shared lists. Each item has an assigned person and a done tick.
 - Board is a family message list: short posts with author and time, newest first.
 - Meals is Monday to Sunday, with breakfast, lunch, and dinner. The same plan repeats each week.
 - Info is a shared box for things like wifi, a doctor, or emergency numbers.
 - Weather is the current conditions in Chiang Rai and a short forecast. It does not need a sign-in.
+- Settings can show or hide each of the signed-in account's Google calendars. Hidden calendars stay off Home and Calendar. That choice is remembered for that Google account on this browser. Settings also adds, edits, and removes mail filters (a name, plus sender words and subject words). A message matches when the sender words all appear in the From line, or the subject words all appear in the subject. Filters are remembered the same way. School, Sport, and Work start as examples, each with a simple word.
 
 The theme button switches light and dark and remembers the choice on that device. Sign out is in the top bar, next to the signed-in account.
 

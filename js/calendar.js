@@ -3,7 +3,12 @@ const CALENDAR = (function () {
   let mode = "week";
   let anchor = TIME.todayIso();
   let viewEvents = [];
+  let googleView = [];
+  let viewStart = "";
+  let viewEnd = "";
   let dayCache = null;
+  let listEpoch = 0;
+  let refreshEpoch = 0;
 
   function setStatus(message, isError) {
     const el = document.getElementById("cal-status");
@@ -109,6 +114,7 @@ const CALENDAR = (function () {
     const events = [];
     const problems = [];
     await Promise.all(calendars.map(async function (cal) {
+      if (window.CALPREFS && !CALPREFS.isShown(cal.id)) return;
       const url = "https://www.googleapis.com/calendar/v3/calendars/" + encodeURIComponent(cal.id) +
         "/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=" +
         encodeURIComponent(timeMin) + "&timeMax=" + encodeURIComponent(timeMax);
@@ -127,6 +133,16 @@ const CALENDAR = (function () {
       return rank(a).localeCompare(rank(b)) || a.title.localeCompare(b.title);
     });
     return { events: events, problems: problems };
+  }
+
+  function withFamily(googleEvents, startIso, endIso) {
+    const family = window.EVENTS ? EVENTS.inRange(startIso, endIso) : [];
+    const events = googleEvents.filter(function (event) { return !event.family; }).concat(family);
+    events.sort(function (a, b) {
+      const rank = function (event) { return event.time ? "1" + event.time : "0"; };
+      return rank(a).localeCompare(rank(b)) || a.title.localeCompare(b.title);
+    });
+    return events;
   }
 
   function rangeForView() {
@@ -172,17 +188,25 @@ const CALENDAR = (function () {
       num.textContent = String(Number(cell.iso.slice(8)));
       el.append(num);
       viewEvents.filter(function (event) { return event.iso === cell.iso; }).forEach(function (event) {
-        const colour = MEMBERS.colourFor(event.calendarId, event.colour);
-        const pill = document.createElement("div");
-        pill.className = "event-pill";
+        const colour = event.family ? event.colour : MEMBERS.colourFor(event.calendarId, event.colour);
+        const pill = document.createElement(event.family ? "button" : "div");
+        if (event.family) pill.type = "button";
+        pill.className = "event-pill" + (event.family ? " is-family" : "");
         pill.style.background = colour;
         pill.style.color = ink(colour);
-        if (event.time) {
+        const member = event.family ? MEMBERS.byId(event.memberId) : null;
+        const detail = event.family
+          ? [event.time, member ? member.name : ""].filter(Boolean).join(" · ")
+          : event.time;
+        if (detail) {
           const when = document.createElement("small");
-          when.textContent = event.time;
+          when.textContent = detail;
           pill.append(when);
         }
         pill.append(document.createTextNode(event.title));
+        if (event.family) {
+          pill.addEventListener("click", function () { EVENTS.edit(event.familyId); });
+        }
         el.append(pill);
       });
       grid.append(el);
@@ -190,10 +214,15 @@ const CALENDAR = (function () {
   }
 
   async function refresh() {
+    const epoch = ++refreshEpoch;
     setStatus("Loading calendars…");
     const spec = rangeForView();
     const result = await fetchRange(spec.start, spec.end);
-    viewEvents = result.events;
+    if (epoch !== refreshEpoch) return;
+    googleView = result.events;
+    viewStart = spec.start;
+    viewEnd = spec.end;
+    viewEvents = withFamily(googleView, viewStart, viewEnd);
     render();
     if (result.problems.length) {
       setStatus("Some calendars could not be read: " + result.problems.join(", "), true);
@@ -203,17 +232,45 @@ const CALENDAR = (function () {
   }
 
   async function eventsForDay(iso) {
-    if (dayCache && dayCache.iso === iso) return dayCache.events.slice();
-    const result = await fetchRange(iso, TIME.addDays(iso, 1));
-    dayCache = { iso: iso, events: result.events };
-    return result.events.slice();
+    const end = TIME.addDays(iso, 1);
+    if (dayCache && dayCache.iso === iso) return withFamily(dayCache.google, iso, end);
+    const epoch = listEpoch;
+    const result = await fetchRange(iso, end);
+    if (epoch !== listEpoch) {
+      if (dayCache && dayCache.iso === iso) return withFamily(dayCache.google, iso, end);
+      return eventsForDay(iso);
+    }
+    dayCache = { iso: iso, google: result.events };
+    return withFamily(result.events, iso, end);
   }
 
   function reset() {
     viewEvents = [];
+    googleView = [];
+    viewStart = "";
+    viewEnd = "";
     dayCache = null;
     anchor = TIME.todayIso();
     mode = "week";
+    refreshEpoch += 1;
+  }
+
+  function remixFamily() {
+    if (!viewStart || !AUTH.getToken()) return;
+    viewEvents = withFamily(googleView, viewStart, viewEnd);
+    render();
+    const status = document.getElementById("cal-status");
+    if (status && !status.classList.contains("error")) {
+      setStatus(viewEvents.length ? "" : "Nothing on the calendar for this " + mode + ".");
+    }
+  }
+
+  function refreshIfOpen() {
+    dayCache = null;
+    listEpoch += 1;
+    const section = document.getElementById("view-calendar");
+    if (!AUTH.getToken() || !section || section.hidden) return;
+    refresh().catch(function (err) { setStatus(err.message, true); });
   }
 
   function bind() {
@@ -241,12 +298,15 @@ const CALENDAR = (function () {
     document.addEventListener("family-data", function () {
       if (AUTH.getToken()) render();
     });
+    document.addEventListener("family-events", remixFamily);
+    document.addEventListener("calendars-changed", refreshIfOpen);
   }
 
   return {
     bind: bind,
     refresh: refresh,
     eventsForDay: eventsForDay,
-    reset: reset
+    reset: reset,
+    focusIso: function () { return anchor; }
   };
 })();

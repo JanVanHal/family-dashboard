@@ -17,7 +17,7 @@ const HOME = (function () {
   }
 
   function eventRow(event) {
-    const colour = MEMBERS.colourFor(event.calendarId, event.colour);
+    const colour = event.family ? event.colour : MEMBERS.colourFor(event.calendarId, event.colour);
     const item = document.createElement("li");
     const swatch = document.createElement("span");
     swatch.className = "swatch";
@@ -28,9 +28,24 @@ const HOME = (function () {
     title.textContent = event.title;
     const meta = document.createElement("div");
     meta.className = "item-meta";
-    meta.textContent = event.time ? event.time + " Bangkok" : "All day";
+    const when = event.time ? event.time + " Bangkok" : "All day";
+    const member = event.memberId ? MEMBERS.byId(event.memberId) : null;
+    const name = member ? member.name : (event.memberName || "");
+    meta.textContent = name ? when + " · " + name : when;
     body.append(title, meta);
     item.append(swatch, body);
+    if (event.family) {
+      item.classList.add("is-clickable");
+      item.tabIndex = 0;
+      item.setAttribute("role", "button");
+      item.addEventListener("click", function () { EVENTS.edit(event.familyId); });
+      item.addEventListener("keydown", function (keyEvent) {
+        if (keyEvent.key === "Enter" || keyEvent.key === " ") {
+          keyEvent.preventDefault();
+          EVENTS.edit(event.familyId);
+        }
+      });
+    }
     return item;
   }
 
@@ -119,6 +134,12 @@ const HOME = (function () {
         paintShifts(shownIso);
         paintEvents(shownIso).catch(function () {});
       }
+    });
+    document.addEventListener("family-events", function () {
+      if (shownIso && AUTH.getToken()) paintEvents(shownIso).catch(function () {});
+    });
+    document.addEventListener("calendars-changed", function () {
+      if (shownIso && AUTH.getToken()) paintEvents(shownIso).catch(function () {});
     });
   }
 

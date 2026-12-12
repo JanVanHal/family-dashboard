@@ -11,7 +11,8 @@ const SHEETS = (function () {
     todos: ["id", "text", "memberId", "done"],
     messages: ["id", "author", "body", "at"],
     meals: ["id", "day", "slot", "text"],
-    info: ["id", "label", "value"]
+    info: ["id", "label", "value"],
+    events: ["id", "title", "date", "time", "memberId", "colour"]
   };
 
   let token = "";
