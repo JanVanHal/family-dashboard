@@ -6,7 +6,7 @@ A family home dashboard that runs as a static site on GitHub Pages. Each person 
 
 ## Features
 
-- **Home.** Today and Tomorrow cards, each with a round "+" add button. Chores, To-dos, Meals, and Board cards also have "+" buttons. A Local clock card and a second-timezone clock card. Weather. Cards can be dragged and hidden. Reset layout restores the original order and shows every card.
+- **Home.** Today and Tomorrow cards, each with a round "+" add button. The Chores, To-dos, Meals, and Board cards also have "+" buttons. A Local clock card and a second-timezone clock card. Weather. Cards can be dragged and hidden. Reset layout restores the original order and shows every card.
 - **Calendar.** Google and local events are merged. Show or hide each calendar. Open a day for its details.
 - **Family.** Members with colours and emoji.
 - **Mail.** The last 10 inbox emails, with School, Sport, and Work filters. Read-only.
