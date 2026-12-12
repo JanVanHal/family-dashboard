@@ -430,7 +430,7 @@ input[type="color"] { width: 72px; height: var(--tap); border: 0; background: tr
 .meal-grid {
   display: grid;
   gap: 8px;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 .meal-day {
   background: var(--card);
@@ -440,17 +440,22 @@ input[type="color"] { width: 72px; height: var(--tap); border: 0; background: tr
   display: grid;
   gap: 8px;
   min-width: 0;
+  max-width: 100%;
 }
+.meal-day > * { min-width: 0; max-width: 100%; }
+.meal-day h3,
+.meal-slot-name { overflow-wrap: anywhere; }
 .meal-day.is-today { outline: 2px solid var(--accent); }
 
 @media (max-width: 560px) {
   .forecast { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-width: 800px) {
+/* About 260px per day card: one column on a phone, two on a tablet, four on a laptop (then three wrap). */
+@media (min-width: 560px) {
   .meal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-width: 1200px) {
-  .meal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+@media (min-width: 1120px) {
+  .meal-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .setup-form { display: grid; gap: 12px; }
@@ -480,6 +485,26 @@ input[type="color"] { width: 72px; height: var(--tap); border: 0; background: tr
   font-weight: 450;
   overflow-wrap: anywhere;
 }
-.meal-slot { display: flex; gap: 6px; align-items: center; }
-.meal-slot input[type="text"] { flex: 1; min-width: 0; }
+.meal-slot {
+  position: relative;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+.meal-slot input[type="text"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding-right: 48px;
+}
+.meal-slot .star-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+}
 .meal-slot-name { font-weight: 650; }
