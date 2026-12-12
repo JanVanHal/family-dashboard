@@ -3,6 +3,7 @@ const INFO = (function () {
   let items = [];
   let editingId = null;
   let loadError = "";
+  let edits = 0;
   let tail = Promise.resolve();
 
   function enqueue(fn) {
@@ -86,22 +87,67 @@ const INFO = (function () {
     }
   }
 
-  async function reload() {
-    const rows = await SHEETS.read("info");
-    items = rows.map(function (row) {
-      return {
-        id: row.id.trim(),
-        label: row.label.trim(),
-        value: row.value.trim(),
-        _row: row._row
-      };
-    }).filter(function (item) { return item.id && (item.label || item.value); });
+  function copyItem(item) {
+    return { id: item.id, label: item.label, value: item.value, _row: item._row };
+  }
+
+  function mapRow(row) {
+    return {
+      id: row.id.trim(),
+      label: row.label.trim(),
+      value: row.value.trim(),
+      _row: row._row
+    };
+  }
+
+  function remember() {
+    CACHE.set("info", items.map(copyItem));
+  }
+
+  function showCached() {
+    const cached = CACHE.get("info");
+    items = [];
+    edits = 0;
+    if (Array.isArray(cached)) {
+      cached.forEach(function (row) {
+        if (!row || !row.id || (!row.label && !row.value)) return;
+        items.push({
+          id: String(row.id),
+          label: String(row.label || ""),
+          value: String(row.value || ""),
+          _row: Number(row._row) || 0
+        });
+      });
+    }
     loadError = "";
     render();
   }
 
+  function applyRows(rows) {
+    if (edits) return;
+    items = (rows || []).map(mapRow).filter(function (item) { return item.id && (item.label || item.value); });
+    loadError = "";
+    remember();
+    render();
+  }
+
+  function failLoad(err) {
+    loadError = (err && err.message) || "Could not load info.";
+    setStatus(loadError, true);
+  }
+
+  async function reload() {
+    const mark = edits;
+    const rows = await SHEETS.read("info");
+    if (mark !== edits) return;
+    items = rows.map(mapRow).filter(function (item) { return item.id && (item.label || item.value); });
+    edits = 0;
+    loadError = "";
+    remember();
+    render();
+  }
+
   async function writeInfo(label, value, id) {
-    setStatus("Saving…");
     if (id) {
       const item = items.find(function (row) { return row.id === id; });
       if (!item) {
@@ -109,12 +155,52 @@ const INFO = (function () {
         setStatus("That entry is no longer on the list.", true);
         return;
       }
-      await SHEETS.writeRow("info", item._row, [item.id, label, value]);
-    } else {
-      await SHEETS.append("info", [SHEETS.newId(), label, value]);
+      if (!(item._row > 1)) {
+        setStatus("This entry is still saving. Try again in a moment.", true);
+        return;
+      }
+      const prev = { label: item.label, value: item.value };
+      edits += 1;
+      item.label = label;
+      item.value = value;
+      remember();
+      endEdit();
+      render();
+      try {
+        await SHEETS.writeRow("info", item._row, [item.id, label, value]);
+      } catch (err) {
+        edits -= 1;
+        item.label = prev.label;
+        item.value = prev.value;
+        remember();
+        render();
+        throw err;
+      }
+      return;
     }
+    const draft = { id: SHEETS.newId(), label: label, value: value, _row: 0 };
+    edits += 1;
+    items.push(draft);
+    remember();
     endEdit();
-    await reload();
+    render();
+    try {
+      let row = await SHEETS.append("info", [draft.id, label, value]);
+      if (!(row > 1)) {
+        const found = (await SHEETS.read("info")).find(function (rowItem) {
+          return String(rowItem.id || "").trim() === draft.id;
+        });
+        row = found ? found._row : 0;
+      }
+      draft._row = row;
+      remember();
+    } catch (err) {
+      edits -= 1;
+      items = items.filter(function (row) { return row.id !== draft.id; });
+      remember();
+      render();
+      throw err;
+    }
   }
 
   function endEdit() {
@@ -136,10 +222,28 @@ const INFO = (function () {
     if (!item) return;
     const ok = window.confirm("Remove this entry?");
     if (!ok) return;
-    setStatus("Removing…");
-    await SHEETS.removeRow("info", item._row);
+    if (!(item._row > 1)) {
+      setStatus("This entry is still saving. Try again in a moment.", true);
+      return;
+    }
+    const snapshot = items.map(copyItem);
+    edits += 1;
+    items = items.filter(function (row) { return row.id !== id; });
+    items.forEach(function (row) {
+      if (row._row > item._row) row._row -= 1;
+    });
     if (editingId === id) fillForm(null);
-    await reload();
+    remember();
+    render();
+    try {
+      await SHEETS.removeRow("info", item._row);
+    } catch (err) {
+      edits -= 1;
+      items = snapshot;
+      remember();
+      render();
+      throw err;
+    }
   }
 
   function load() {
@@ -178,5 +282,5 @@ const INFO = (function () {
     cancel.addEventListener("click", function () { fillForm(null); });
   }
 
-  return { bind: bind, load: load };
+  return { bind: bind, load: load, showCached: showCached, applyRows: applyRows, failLoad: failLoad };
 })();

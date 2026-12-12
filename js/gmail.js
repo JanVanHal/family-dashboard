@@ -283,9 +283,47 @@ const GMAIL = (function () {
     };
   }
 
+  function showCached() {
+    const cached = CACHE.get("gmail");
+    messages = [];
+    if (Array.isArray(cached)) {
+      cached.forEach(function (row) {
+        if (!row || !row.id) return;
+        messages.push({
+          id: String(row.id),
+          threadId: String(row.threadId || row.id),
+          sender: String(row.sender || ""),
+          from: String(row.from || ""),
+          subject: String(row.subject || ""),
+          at: String(row.at || ""),
+          preview: String(row.preview || "")
+        });
+      });
+    }
+    lastError = "";
+    phase = messages.length ? "ready" : "idle";
+    if (phase === "ready") setStatus("");
+    paint();
+  }
+
+  function remember() {
+    CACHE.set("gmail", messages.map(function (msg) {
+      return {
+        id: msg.id,
+        threadId: msg.threadId,
+        sender: msg.sender,
+        from: msg.from,
+        subject: msg.subject,
+        at: msg.at,
+        preview: msg.preview
+      };
+    }));
+  }
+
   async function load() {
     if (loading) return;
     loading = true;
+    const generation = CACHE.generation();
     const had = messages.length > 0;
     phase = "loading";
     setStatus(had ? "Refreshing…" : "Loading inbox…");
@@ -294,16 +332,25 @@ const GMAIL = (function () {
       const listed = await gmailGet("messages?maxResults=10&labelIds=INBOX");
       const ids = (listed.messages || []).map(function (item) { return item.id; });
       const detailed = await Promise.all(ids.map(function (id) {
-        return gmailGet("messages/" + encodeURIComponent(id) + "?format=full");
+        return gmailGet("messages/" + encodeURIComponent(id) + "?format=full").catch(function (err) {
+          if (err && err.code === 401) throw err;
+          return null;
+        });
       }));
-      messages = detailed.map(normalise);
+      if (CACHE.generation() !== generation) return;
+      const missed = detailed.some(function (msg) { return !msg; });
+      messages = detailed.filter(Boolean).map(normalise);
+      if (!messages.length && ids.length) throw new Error("Could not read Gmail.");
       phase = "ready";
       lastError = "";
-      setStatus(messages.length ? "" : "Inbox is empty.");
+      remember();
+      if (missed) setStatus("Some messages could not be read.", true);
+      else setStatus(messages.length ? "" : "Inbox is empty.");
       paint();
     } catch (err) {
+      if (CACHE.generation() !== generation) return;
       if (err && err.code === 401) throw err;
-      phase = "error";
+      phase = messages.length ? "ready" : "error";
       lastError = (err && err.message) || "Could not read Gmail.";
       setStatus(lastError, true);
       paint();
@@ -342,5 +389,5 @@ const GMAIL = (function () {
     });
   }
 
-  return { bind: bind, load: load, clear: clear, paintHome: paintHome };
+  return { bind: bind, load: load, clear: clear, paintHome: paintHome, showCached: showCached };
 })();

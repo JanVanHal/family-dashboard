@@ -9,6 +9,7 @@ const CALENDAR = (function () {
   let dayCache = null;
   let listEpoch = 0;
   let refreshEpoch = 0;
+  let warming = null;
 
   function setStatus(message, isError) {
     const el = document.getElementById("cal-status");
@@ -261,8 +262,110 @@ const CALENDAR = (function () {
     render();
   }
 
+  function storeCache() {
+    const today = TIME.todayIso();
+    const prev = CACHE.get("calendar") || {};
+    const todayHit = !!(dayCache && dayCache.iso === today);
+    CACHE.set("calendar", {
+      todayIso: todayHit ? today : (prev.todayIso || ""),
+      todayEvents: todayHit ? (dayCache.google || []) : (prev.todayEvents || []),
+      todayError: todayHit ? (dayCache.error || "") : (prev.todayError || ""),
+      view: viewStart ? {
+        mode: mode,
+        anchor: anchor,
+        start: viewStart,
+        end: viewEnd,
+        events: googleView
+      } : (prev.view || null)
+    });
+  }
+
+  function showCached() {
+    const cached = CACHE.get("calendar");
+    dayCache = null;
+    googleView = [];
+    viewEvents = [];
+    viewStart = "";
+    viewEnd = "";
+    const today = TIME.todayIso();
+    if (cached && cached.todayIso === today && Array.isArray(cached.todayEvents)) {
+      dayCache = { iso: today, google: cached.todayEvents, error: cached.todayError || "" };
+    }
+    const view = cached && cached.view;
+    if (view && view.mode === mode && view.anchor === anchor && view.start && view.end) {
+      googleView = Array.isArray(view.events) ? view.events : [];
+      viewStart = view.start;
+      viewEnd = view.end;
+      viewEvents = withFamily(googleView, viewStart, viewEnd);
+    }
+    render();
+  }
+
+  function noteToday(google, start, end, problem) {
+    const today = TIME.todayIso();
+    if (today < start || today >= end) return;
+    dayCache = {
+      iso: today,
+      google: (google || []).filter(function (event) { return event.iso === today; }),
+      error: problem || ""
+    };
+  }
+
+  function finishWarm(epoch, spec, google, problem, failed) {
+    if (epoch !== refreshEpoch) return;
+    if (failed) {
+      const today = TIME.todayIso();
+      const kept = dayCache && dayCache.iso === today ? dayCache.google : [];
+      dayCache = { iso: today, google: kept, error: failed };
+      setStatus(failed + " Local events are still shown.", true);
+      document.dispatchEvent(new CustomEvent("calendar-ready"));
+      return;
+    }
+    applyView(spec, (google || []).filter(function (event) {
+      return event.iso >= spec.start && event.iso < spec.end;
+    }));
+    const todayEnd = TIME.addDays(TIME.todayIso(), 1);
+    const start = spec.start < TIME.todayIso() ? spec.start : TIME.todayIso();
+    const end = spec.end > todayEnd ? spec.end : todayEnd;
+    noteToday(google, start, end, problem);
+    if (problem) setStatus(problem + " Local events are still shown.", true);
+    else setStatus(viewEvents.length ? "" : "Nothing on the calendar for this " + mode + ".");
+    storeCache();
+    document.dispatchEvent(new CustomEvent("calendar-ready"));
+  }
+
+  function warm() {
+    if (warming) return warming;
+    const epoch = ++refreshEpoch;
+    const generation = CACHE.generation();
+    const had = dayCache && dayCache.iso === TIME.todayIso();
+    const run = (async function () {
+      if (!had) setStatus("Loading calendars…");
+      const today = TIME.todayIso();
+      const spec = rangeForView();
+      const todayEnd = TIME.addDays(today, 1);
+      const start = spec.start < today ? spec.start : today;
+      const end = spec.end > todayEnd ? spec.end : todayEnd;
+      let result = { events: [], problems: [] };
+      let failed = "";
+      try {
+        result = await fetchRange(start, end);
+      } catch (err) {
+        if (epoch !== refreshEpoch || CACHE.generation() !== generation) return;
+        if (err.code === 401) throw err;
+        failed = err.message || "Could not read Google Calendar.";
+      }
+      if (epoch !== refreshEpoch || CACHE.generation() !== generation) return;
+      const problem = failed || (result.problems.length ? "Some calendars could not be read: " + result.problems.join(", ") : "");
+      finishWarm(epoch, spec, result.events || [], problem, failed);
+    })();
+    warming = run.finally(function () { warming = null; });
+    return warming;
+  }
+
   async function refresh() {
     const epoch = ++refreshEpoch;
+    const generation = CACHE.generation();
     setStatus("Loading calendars…");
     const spec = rangeForView();
     let result = { events: [], problems: [] };
@@ -270,27 +373,38 @@ const CALENDAR = (function () {
     try {
       result = await fetchRange(spec.start, spec.end);
     } catch (err) {
-      if (epoch !== refreshEpoch) return;
+      if (epoch !== refreshEpoch || CACHE.generation() !== generation) return;
       if (err.code === 401) throw err;
       failed = err.message || "Could not read Google Calendar.";
     }
-    if (epoch !== refreshEpoch) return;
+    if (epoch !== refreshEpoch || CACHE.generation() !== generation) return;
     applyView(spec, result.events || []);
+    const problem = failed || (result.problems.length ? "Some calendars could not be read: " + result.problems.join(", ") : "");
     if (failed) {
       setStatus(failed + " Local events are still shown.", true);
-      return;
+    } else {
+      noteToday(result.events || [], spec.start, spec.end, problem);
+      if (result.problems.length) setStatus(problem + " Local events are still shown.", true);
+      else setStatus(viewEvents.length ? "" : "Nothing on the calendar for this " + mode + ".");
+      storeCache();
     }
-    if (result.problems.length) {
-      setStatus("Some calendars could not be read: " + result.problems.join(", ") + " Local events are still shown.", true);
-      return;
-    }
-    setStatus(viewEvents.length ? "" : "Nothing on the calendar for this " + mode + ".");
+    document.dispatchEvent(new CustomEvent("calendar-ready"));
   }
 
   async function eventsForDay(iso) {
     const end = TIME.addDays(iso, 1);
+    const generation = CACHE.generation();
     if (dayCache && dayCache.iso === iso) {
       return { events: withFamily(dayCache.google, iso, end), error: dayCache.error || "" };
+    }
+    if (warming) {
+      try { await warming; } catch (err) {
+        if (CACHE.generation() !== generation) return { events: withFamily([], iso, end), error: "" };
+        if (err && err.code === 401) throw err;
+      }
+      if (dayCache && dayCache.iso === iso) {
+        return { events: withFamily(dayCache.google, iso, end), error: dayCache.error || "" };
+      }
     }
     const epoch = listEpoch;
     let result = { events: [], problems: [] };
@@ -298,16 +412,19 @@ const CALENDAR = (function () {
     try {
       result = await fetchRange(iso, end);
     } catch (err) {
+      if (CACHE.generation() !== generation) return { events: withFamily([], iso, end), error: "" };
       if (err.code === 401) throw err;
       failed = err.message || "Could not read Google Calendar.";
       return { events: withFamily([], iso, end), error: failed };
     }
+    if (CACHE.generation() !== generation) return { events: withFamily([], iso, end), error: "" };
     if (epoch !== listEpoch) {
       if (dayCache && dayCache.iso === iso) return { events: withFamily(dayCache.google, iso, end), error: dayCache.error || "" };
       return eventsForDay(iso);
     }
     const problem = result.problems.length ? "Some calendars could not be read: " + result.problems.join(", ") : "";
     dayCache = { iso: iso, google: result.events, error: problem };
+    storeCache();
     return { events: withFamily(result.events, iso, end), error: problem };
   }
 
@@ -381,6 +498,8 @@ const CALENDAR = (function () {
   return {
     bind: bind,
     refresh: refresh,
+    warm: warm,
+    showCached: showCached,
     eventsForDay: eventsForDay,
     reset: reset,
     focusIso: function () { return anchor; }

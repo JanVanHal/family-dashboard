@@ -14,6 +14,7 @@ const TODOS = (function () {
   let items = [];
   let loadError = "";
   let personChoice = null;
+  let edits = 0;
   let tail = Promise.resolve();
 
   function enqueue(fn) {
@@ -216,20 +217,72 @@ const TODOS = (function () {
     paintHome();
   }
 
+  function copyItem(item) {
+    return { id: item.id, text: item.text, memberId: item.memberId, done: item.done, _row: item._row };
+  }
+
+  function remember() {
+    CACHE.set(TAB, items.map(copyItem));
+  }
+
+  function showCached() {
+    const cached = CACHE.get(TAB);
+    items = [];
+    edits = 0;
+    if (Array.isArray(cached)) {
+      cached.forEach(function (row) {
+        if (!row || !row.id || !row.text) return;
+        items.push({
+          id: String(row.id),
+          text: String(row.text),
+          memberId: String(row.memberId || ""),
+          done: row.done === true || row.done === "yes",
+          _row: Number(row._row) || 0
+        });
+      });
+    }
+    loadError = "";
+    render();
+  }
+
+  function applyRows(rows) {
+    if (edits) return;
+    items = (rows || []).map(mapRow).filter(function (item) { return item.id && item.text; });
+    loadError = "";
+    remember();
+    render();
+  }
+
+  function failLoad(err) {
+    loadError = (err && err.message) || "Could not load.";
+    paintHome();
+    setStatus(loadError, true);
+  }
+
   async function savePatch(id, patch) {
     const item = items.find(function (row) { return row.id === id; });
     if (!item) return;
-    const next = {
-      id: item.id,
-      text: item.text,
-      memberId: Object.prototype.hasOwnProperty.call(patch, "memberId") ? patch.memberId : item.memberId,
-      done: Object.prototype.hasOwnProperty.call(patch, "done") ? patch.done : item.done
-    };
-    setStatus("Saving…");
-    await SHEETS.writeRow(TAB, item._row, values(next));
-    item.memberId = next.memberId;
-    item.done = next.done;
-    await reload();
+    if (!(item._row > 1)) {
+      render();
+      setStatus("This item is still saving. Try again in a moment.", true);
+      return;
+    }
+    const prev = { memberId: item.memberId, done: item.done };
+    edits += 1;
+    if (Object.prototype.hasOwnProperty.call(patch, "memberId")) item.memberId = patch.memberId;
+    if (Object.prototype.hasOwnProperty.call(patch, "done")) item.done = patch.done;
+    remember();
+    render();
+    try {
+      await SHEETS.writeRow(TAB, item._row, values(item));
+    } catch (err) {
+      edits -= 1;
+      item.memberId = prev.memberId;
+      item.done = prev.done;
+      remember();
+      render();
+      throw err;
+    }
   }
 
   async function removeItem(id) {
@@ -237,22 +290,60 @@ const TODOS = (function () {
     if (!item) return;
     const ok = window.confirm("Remove this item?");
     if (!ok) return;
-    setStatus("Removing…");
-    await SHEETS.removeRow(TAB, item._row);
-    await reload();
+    if (!(item._row > 1)) {
+      setStatus("This item is still saving. Try again in a moment.", true);
+      return;
+    }
+    const snapshot = items.map(copyItem);
+    edits += 1;
+    items = items.filter(function (row) { return row.id !== id; });
+    items.forEach(function (row) {
+      if (row._row > item._row) row._row -= 1;
+    });
+    remember();
+    render();
+    try {
+      await SHEETS.removeRow(TAB, item._row);
+    } catch (err) {
+      edits -= 1;
+      items = snapshot;
+      remember();
+      render();
+      throw err;
+    }
   }
 
   async function addItem(text, memberId) {
-    setStatus("Saving…");
-    await SHEETS.append(TAB, values({
+    const draft = {
       id: SHEETS.newId(),
       text: text,
-      memberId: memberId,
-      done: false
-    }));
+      memberId: memberId || "",
+      done: false,
+      _row: 0
+    };
+    edits += 1;
+    items.push(draft);
+    remember();
+    render();
     const input = document.getElementById(TEXT);
     if (input && input.value.trim() === text) input.value = "";
-    await reload();
+    try {
+      let row = await SHEETS.append(TAB, values(draft));
+      if (!(row > 1)) {
+        const found = (await SHEETS.read(TAB)).map(mapRow).find(function (rowItem) {
+          return rowItem.id === draft.id;
+        });
+        row = found ? found._row : 0;
+      }
+      draft._row = row;
+      remember();
+    } catch (err) {
+      edits -= 1;
+      items = items.filter(function (row) { return row.id !== draft.id; });
+      remember();
+      render();
+      throw err;
+    }
   }
 
   function copyList() {
@@ -267,10 +358,14 @@ const TODOS = (function () {
   }
 
   async function reload() {
+    const mark = edits;
     await FAVOURITES.load();
     const rows = await SHEETS.read(TAB);
+    if (mark !== edits) return;
     items = rows.map(mapRow).filter(function (item) { return item.id && item.text; });
+    edits = 0;
     loadError = "";
+    remember();
     render();
   }
 
@@ -314,5 +409,12 @@ const TODOS = (function () {
     });
   }
 
-  return { bind: bind, load: load, paintHome: paintHome };
+  return {
+    bind: bind,
+    load: load,
+    paintHome: paintHome,
+    showCached: showCached,
+    applyRows: applyRows,
+    failLoad: failLoad
+  };
 })();

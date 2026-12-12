@@ -205,13 +205,70 @@ const SHEETS = (function () {
     ];
   }
 
+  function tabTitle(range) {
+    const text = String(range || "");
+    const bang = text.lastIndexOf("!");
+    let name = bang >= 0 ? text.slice(0, bang) : text;
+    if (name.charAt(0) === "'" && name.charAt(name.length - 1) === "'") {
+      name = name.slice(1, -1).replace(/''/g, "'");
+    }
+    return name;
+  }
+
+  function headersMatch(values, headers) {
+    const row = (values && values[0]) || [];
+    if (!row.length) return false;
+    return headers.every(function (name, index) {
+      return String(row[index] == null ? "" : row[index]).trim() === name;
+    });
+  }
+
+  async function batchRaw() {
+    const names = Object.keys(TABS);
+    const query = names.map(function (name) {
+      return "ranges=" + encodeURIComponent(name + "!A:Z");
+    }).join("&");
+    const data = await request("/values:batchGet?" + query + "&valueRenderOption=UNFORMATTED_VALUE");
+    const raw = {};
+    names.forEach(function (name) { raw[name] = []; });
+    (data.valueRanges || []).forEach(function (part) {
+      const title = tabTitle(part.range);
+      if (TABS[title]) raw[title] = part.values || [];
+    });
+    return raw;
+  }
+
+  async function readAll() {
+    const names = Object.keys(TABS);
+    let raw;
+    try {
+      raw = await batchRaw();
+    } catch (err) {
+      if (err.code === 401) throw err;
+      await ensureReady();
+      raw = await batchRaw();
+    }
+    const ready = names.every(function (name) { return headersMatch(raw[name], TABS[name]); });
+    if (!ready) {
+      await ensureReady();
+      raw = await batchRaw();
+    }
+    const book = {};
+    names.forEach(function (name) {
+      book[name] = rowsToObjects(raw[name], TABS[name]);
+    });
+    return book;
+  }
+
   async function append(tab, values) {
     const width = Math.max((TABS[tab] || []).length, values.length, 1);
     const range = tab + "!A:" + columnName(width - 1);
-    await request(
+    const data = await request(
       "/values/" + encodeURIComponent(range) + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
       { method: "POST", body: { values: [values] } }
     );
+    const nums = String(data && data.updates && data.updates.updatedRange || "").match(/\d+/g);
+    return nums && nums.length ? Number(nums[nums.length - 1]) : 0;
   }
 
   async function writeRow(tab, rowNumber, values) {
@@ -254,6 +311,7 @@ const SHEETS = (function () {
     configure: configure,
     newId: newId,
     ensureReady: ensureReady,
+    readAll: readAll,
     read: read,
     append: append,
     writeRow: writeRow,

@@ -16,6 +16,7 @@ const MEALS = (function () {
   ];
   let items = [];
   let loadError = "";
+  let edits = 0;
   let tail = Promise.resolve();
   let pendingDish = "";
   let placeTarget = null;
@@ -165,8 +166,8 @@ const MEALS = (function () {
         const existing = cell(day.key, slot.key);
         input.value = existing ? existing.text : "";
         const star = FAVOURITES.starButton("meals", function () { return input.value; }, function (err) {
+          paintFavs();
           if (err) fail(err);
-          else paintFavs();
         });
         input.addEventListener("keydown", function (event) {
           if (event.key === "Enter") {
@@ -206,19 +207,79 @@ const MEALS = (function () {
     paintHome();
   }
 
+  function copyItem(item) {
+    return { id: item.id, day: item.day, slot: item.slot, text: item.text, _row: item._row };
+  }
+
+  function mapRow(row) {
+    return {
+      id: row.id.trim(),
+      day: row.day.trim().toLowerCase(),
+      slot: row.slot.trim().toLowerCase(),
+      text: row.text.trim(),
+      _row: row._row
+    };
+  }
+
+  function remember() {
+    CACHE.set("meals", items.map(copyItem));
+  }
+
+  function showCached() {
+    const cached = CACHE.get("meals");
+    items = [];
+    edits = 0;
+    if (Array.isArray(cached)) {
+      cached.forEach(function (row) {
+        if (!row || !row.id || !row.day || !row.slot) return;
+        items.push({
+          id: String(row.id),
+          day: String(row.day).toLowerCase(),
+          slot: String(row.slot).toLowerCase(),
+          text: String(row.text || ""),
+          _row: Number(row._row) || 0
+        });
+      });
+    }
+    loadError = "";
+    render();
+  }
+
+  function applyRows(rows) {
+    if (edits) return;
+    const grid = document.getElementById("meal-grid");
+    const active = grid && document.activeElement && grid.contains(document.activeElement) ? document.activeElement : null;
+    const label = active ? active.getAttribute("aria-label") : "";
+    const typed = active ? active.value : "";
+    items = (rows || []).map(mapRow).filter(function (item) { return item.id && item.day && item.slot; });
+    loadError = "";
+    remember();
+    render();
+    if (!label) return;
+    const inputs = document.querySelectorAll("#meal-grid input");
+    for (let i = 0; i < inputs.length; i += 1) {
+      if (inputs[i].getAttribute("aria-label") !== label) continue;
+      inputs[i].value = typed;
+      inputs[i].focus();
+      break;
+    }
+  }
+
+  function failLoad(err) {
+    loadError = (err && err.message) || "Could not load meals.";
+    paintHome();
+    setStatus(loadError, true);
+  }
+
   async function fetchItems() {
+    const mark = edits;
     await FAVOURITES.load();
     const rows = await SHEETS.read("meals");
-    items = rows.map(function (row) {
-      return {
-        id: row.id.trim(),
-        day: row.day.trim().toLowerCase(),
-        slot: row.slot.trim().toLowerCase(),
-        text: row.text.trim(),
-        _row: row._row
-      };
-    }).filter(function (item) { return item.id && item.day && item.slot; });
+    if (mark !== edits) return;
+    items = rows.map(mapRow).filter(function (item) { return item.id && item.day && item.slot; });
+    edits = 0;
     loadError = "";
+    remember();
   }
 
   async function saveCell(day, slot, raw) {
@@ -227,18 +288,48 @@ const MEALS = (function () {
     const existing = cell(day, slot);
     const previous = existing ? existing.text : "";
     if (text === previous) return;
-    if (!text && existing) {
-      await SHEETS.removeRow("meals", existing._row);
-    } else if (text && existing) {
-      await SHEETS.writeRow("meals", existing._row, [existing.id, day, slot, text]);
-    } else if (text) {
-      await SHEETS.append("meals", [SHEETS.newId(), day, slot, text]);
-    } else {
-      return;
+    const snapshot = items.map(copyItem);
+    edits += 1;
+    try {
+      if (!text && existing) {
+        if (!(existing._row > 1)) throw new Error("This meal is still saving. Try again in a moment.");
+        const rowNumber = existing._row;
+        items = items.filter(function (item) { return item.id !== existing.id; });
+        items.forEach(function (item) {
+          if (item._row > rowNumber) item._row -= 1;
+        });
+        remember();
+        paintHome();
+        await SHEETS.removeRow("meals", rowNumber);
+      } else if (text && existing) {
+        if (!(existing._row > 1)) throw new Error("This meal is still saving. Try again in a moment.");
+        existing.text = text;
+        remember();
+        paintHome();
+        await SHEETS.writeRow("meals", existing._row, [existing.id, day, slot, text]);
+      } else if (text) {
+        const draft = { id: SHEETS.newId(), day: day, slot: slot, text: text, _row: 0 };
+        items.push(draft);
+        remember();
+        paintHome();
+        let row = await SHEETS.append("meals", [draft.id, day, slot, text]);
+        if (!(row > 1)) {
+          const found = (await SHEETS.read("meals")).find(function (rowItem) {
+            return String(rowItem.id || "").trim() === draft.id;
+          });
+          row = found ? found._row : 0;
+        }
+        draft._row = row;
+        remember();
+      }
+      setStatus("Saved.");
+    } catch (err) {
+      edits -= 1;
+      items = snapshot;
+      remember();
+      paintHome();
+      throw err;
     }
-    await fetchItems();
-    setStatus("Saved.");
-    paintHome();
   }
 
   function load() {
@@ -264,5 +355,12 @@ const MEALS = (function () {
     });
   }
 
-  return { bind: bind, load: load, paintHome: paintHome };
+  return {
+    bind: bind,
+    load: load,
+    paintHome: paintHome,
+    showCached: showCached,
+    applyRows: applyRows,
+    failLoad: failLoad
+  };
 })();

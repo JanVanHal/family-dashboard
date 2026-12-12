@@ -59,6 +59,7 @@
   }
 
   function setupScreen() {
+    CACHE.hideNote();
     document.getElementById("nav").hidden = true;
     document.getElementById("sign-out").hidden = true;
     document.getElementById("who").hidden = true;
@@ -155,6 +156,7 @@
   }
 
   function signedOut() {
+    CACHE.hideNote();
     document.getElementById("nav").hidden = true;
     document.getElementById("sign-out").hidden = true;
     document.getElementById("who").hidden = true;
@@ -162,22 +164,67 @@
     showOnly("view-signin");
   }
 
-  function noteError(err) {
-    const text = friendlySheet(err);
-    ["member-status", "local-status", "cal-status", "mail-status", "shop-status", "chore-status", "todo-status", "msg-status", "meal-status", "info-status"].forEach(function (id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.textContent = text;
-      el.className = "error";
+  function sheetPanels() {
+    return [
+      [MEMBERS, "members"],
+      [SCHEDULES, "schedules"],
+      [FAVOURITES, "favourites"],
+      [SHOPPING, "shopping"],
+      [CHORES, "chores"],
+      [TODOS, "todos"],
+      [MESSAGES, "messages"],
+      [MEALS, "meals"],
+      [INFO, "info"],
+      [EVENTS, "events"]
+    ];
+  }
+
+  function showCachedData() {
+    sheetPanels().forEach(function (pair) { pair[0].showCached(); });
+    GMAIL.showCached();
+    CALENDAR.showCached();
+    LOCALCAL.render();
+  }
+
+  function refreshQuiet() {
+    CACHE.updating();
+    const generation = CACHE.generation();
+    let expired = false;
+    function sameAccount() {
+      return CACHE.generation() === generation && !!AUTH.getProfile();
+    }
+    function expire(err) {
+      if (!sameAccount() || !err || err.code !== 401 || expired) return;
+      expired = true;
+      document.dispatchEvent(new CustomEvent("auth-expired"));
+    }
+    const sheets = SHEETS.readAll().then(function (book) {
+      if (!sameAccount()) return;
+      sheetPanels().forEach(function (pair) {
+        try {
+          pair[0].applyRows(book[pair[1]] || []);
+        } catch (err) {
+          if (pair[0].failLoad) pair[0].failLoad(err);
+        }
+      });
+    }).catch(function (err) {
+      if (!sameAccount()) return;
+      expire(err);
+      if (err && err.code === 401) return;
+      const wrapped = { message: friendlySheet(err), code: err && err.code };
+      sheetPanels().forEach(function (pair) {
+        if (pair[0].failLoad) pair[0].failLoad(wrapped);
+      });
     });
-    document.querySelectorAll(".js-events-error").forEach(function (el) {
-      el.hidden = false;
-      el.textContent = text;
+    const mail = GMAIL.load().catch(expire);
+    const cal = CALENDAR.warm().catch(expire);
+    Promise.all([sheets, mail, cal]).then(function () {
+      if (!expired && sameAccount()) CACHE.updated();
     });
   }
 
-  async function signedIn() {
-    const profile = AUTH.getProfile();
+  function signedIn() {
+    showCachedData();
     const who = document.getElementById("who");
     who.hidden = false;
     paintWho();
@@ -193,35 +240,8 @@
       CALPREFS.paint();
       MAILFILTERS.paintSettings();
     }
+    refreshQuiet();
     HOME.start();
-    try {
-      await MEMBERS.load();
-      await SCHEDULES.load();
-    } catch (err) {
-      if (err.code === 401) {
-        document.dispatchEvent(new CustomEvent("auth-expired"));
-        return;
-      }
-      noteError(err);
-    }
-    const panels = [SHOPPING, CHORES, TODOS, MESSAGES, MEALS, INFO, EVENTS, GMAIL];
-    for (let i = 0; i < panels.length; i += 1) {
-      try {
-        await panels[i].load();
-      } catch (err) {
-        if (err.code === 401) {
-          document.dispatchEvent(new CustomEvent("auth-expired"));
-          return;
-        }
-        noteError(err);
-      }
-    }
-    if (view === "calendar") {
-      CALENDAR.refresh().catch(function (err) {
-        if (err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
-        else noteError(err);
-      });
-    }
   }
 
   function paint() {
@@ -272,8 +292,7 @@
         }
         if (view === "calendar") {
           CALENDAR.refresh().catch(function (err) {
-            if (err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
-            else noteError(err);
+            if (err && err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
           });
         }
         const openers = {
@@ -287,8 +306,7 @@
         };
         if (changed && openers[view]) {
           openers[view].load().catch(function (err) {
-            if (err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
-            else noteError(err);
+            if (err && err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
           });
         }
       });

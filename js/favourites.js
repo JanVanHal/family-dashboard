@@ -3,6 +3,7 @@
 const FAVOURITES = (function () {
   const TAB = "favourites";
   let rows = [];
+  let edits = 0;
   let tail = Promise.resolve();
 
   function enqueue(fn) {
@@ -28,11 +29,49 @@ const FAVOURITES = (function () {
     };
   }
 
+  function copyRow(row) {
+    return { id: row.id, list: row.list, text: row.text, _row: row._row };
+  }
+
+  function remember() {
+    CACHE.set(TAB, rows.map(copyRow));
+  }
+
+  function showCached() {
+    const cached = CACHE.get(TAB);
+    rows = [];
+    edits = 0;
+    if (!Array.isArray(cached)) return;
+    cached.forEach(function (row) {
+      if (!row || !row.id || !row.list || !row.text) return;
+      rows.push({
+        id: String(row.id),
+        list: String(row.list),
+        text: String(row.text),
+        _row: Number(row._row) || 0
+      });
+    });
+  }
+
+  function applyRows(data) {
+    if (edits) return;
+    rows = (data || []).map(mapRow).filter(function (row) {
+      return row.id && row.list && row.text;
+    });
+    remember();
+  }
+
+  function failLoad() { /* list sections report the sheet error */ }
+
   async function reload() {
+    const mark = edits;
     const data = await SHEETS.read(TAB);
+    if (mark !== edits) return;
     rows = data.map(mapRow).filter(function (row) {
       return row.id && row.list && row.text;
     });
+    edits = 0;
+    remember();
   }
 
   function load() {
@@ -69,19 +108,50 @@ const FAVOURITES = (function () {
   async function toggle(list, text) {
     const value = norm(text);
     if (!value) return false;
-    await reload();
     const matches = rows.filter(function (row) {
       return row.list === list && same(row.text, value);
     });
+    const snapshot = rows.map(copyRow);
+    edits += 1;
     if (matches.length) {
+      const drop = {};
+      matches.forEach(function (row) { drop[row.id] = true; });
+      rows = rows.filter(function (row) { return !drop[row.id]; });
       const ordered = matches.slice().sort(function (a, b) { return b._row - a._row; });
-      for (let i = 0; i < ordered.length; i += 1) {
-        await SHEETS.removeRow(TAB, ordered[i]._row);
-      }
+      ordered.forEach(function (gone) {
+        rows.forEach(function (row) {
+          if (row._row > gone._row) row._row -= 1;
+        });
+      });
     } else {
-      await SHEETS.append(TAB, [SHEETS.newId(), list, value]);
+      rows.push({ id: SHEETS.newId(), list: list, text: value, _row: 0 });
     }
-    await reload();
+    remember();
+    try {
+      if (matches.length) {
+        const ordered = matches.slice().sort(function (a, b) { return b._row - a._row; });
+        for (let i = 0; i < ordered.length; i += 1) {
+          if (!(ordered[i]._row > 1)) throw new Error("That favourite is still saving. Try again in a moment.");
+          await SHEETS.removeRow(TAB, ordered[i]._row);
+        }
+      } else {
+        const added = rows[rows.length - 1];
+        let row = await SHEETS.append(TAB, [added.id, list, value]);
+        if (!(row > 1)) {
+          const found = (await SHEETS.read(TAB)).find(function (rowItem) {
+            return String(rowItem.id || "").trim() === added.id;
+          });
+          row = found ? found._row : 0;
+        }
+        added._row = row;
+        remember();
+      }
+    } catch (err) {
+      edits -= 1;
+      rows = snapshot;
+      remember();
+      throw err;
+    }
     return has(list, value);
   }
 
@@ -106,9 +176,12 @@ const FAVOURITES = (function () {
       const text = current();
       if (!text) return;
       button.disabled = true;
-      enqueue(function () { return toggle(list, text); }).then(function () {
-        paintStar(button, list, current());
+      enqueue(function () {
+        const pending = toggle(list, text);
         if (onChange) onChange();
+        return pending;
+      }).then(function () {
+        paintStar(button, list, current());
       }).catch(function (err) {
         paintStar(button, list, current());
         if (onChange) onChange(err);
@@ -164,6 +237,9 @@ const FAVOURITES = (function () {
 
   return {
     load: load,
+    showCached: showCached,
+    applyRows: applyRows,
+    failLoad: failLoad,
     has: has,
     forList: forList,
     paintStar: paintStar,

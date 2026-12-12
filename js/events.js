@@ -3,6 +3,7 @@ const EVENTS = (function () {
   const TAB = "events";
   let items = [];
   let editing = null;
+  let edits = 0;
 
   function safeColour(value) {
     return /^#[0-9a-fA-F]{6}$/.test(value || "") ? value : "#c46b4a";
@@ -86,6 +87,22 @@ const EVENTS = (function () {
     return items.filter(function (item) { return item.date >= start; }).sort(byWhen).map(toDisplay);
   }
 
+  function copyItem(item) {
+    return {
+      id: item.id,
+      title: item.title,
+      date: item.date,
+      time: item.time,
+      memberId: item.memberId,
+      colour: item.colour,
+      _row: item._row
+    };
+  }
+
+  function remember() {
+    CACHE.set(TAB, items.map(copyItem));
+  }
+
   function upsert(draft, rowNumber) {
     const item = {
       id: draft.id,
@@ -99,7 +116,43 @@ const EVENTS = (function () {
     const index = items.findIndex(function (entry) { return entry.id === item.id; });
     if (index >= 0) items[index] = item;
     else items.push(item);
+    remember();
     document.dispatchEvent(new CustomEvent("family-events"));
+  }
+
+  function showCached() {
+    const cached = CACHE.get(TAB);
+    items = [];
+    edits = 0;
+    if (Array.isArray(cached)) {
+      cached.forEach(function (row) {
+        if (!row || !row.id || !row.title || !row.date || row.id === "id") return;
+        items.push({
+          id: String(row.id),
+          title: String(row.title),
+          date: String(row.date),
+          time: hm(row.time),
+          memberId: String(row.memberId || ""),
+          colour: safeColour(row.colour),
+          _row: Number(row._row) || 0
+        });
+      });
+    }
+    remember();
+  }
+
+  function applyRows(rows) {
+    if (edits) return;
+    items = (rows || []).map(mapRow).filter(function (item) {
+      return item.id && item.title && item.date && item.id !== "id";
+    });
+    setBanner("");
+    remember();
+    document.dispatchEvent(new CustomEvent("family-events"));
+  }
+
+  function failLoad(err) {
+    setBanner((err && err.message) || "Could not load local events.");
   }
 
   function byId(id) {
@@ -181,19 +234,31 @@ const EVENTS = (function () {
     }
     setError("");
     const rowNumber = editing ? editing._row : 0;
-    if (editing) await SHEETS.writeRow(TAB, editing._row, values(draft));
-    else await SHEETS.append(TAB, values(draft));
+    const snapshot = items.map(copyItem);
+    edits += 1;
     upsert(draft, rowNumber);
     closeDialog();
     try {
-      await load();
+      if (rowNumber > 1) {
+        await SHEETS.writeRow(TAB, rowNumber, values(draft));
+      } else {
+        let row = await SHEETS.append(TAB, values(draft));
+        if (!(row > 1)) {
+          const found = (await SHEETS.read(TAB, { unformatted: true })).find(function (rowItem) {
+            return String(rowItem.id || "").trim() === draft.id;
+          });
+          row = found ? found._row : 0;
+        }
+        const current = byId(draft.id);
+        if (current) current._row = row;
+        remember();
+      }
     } catch (err) {
-      setBanner((err.message || "Could not reload events.") + " The change is saved and shown here.");
-      return;
-    }
-    if (!byId(draft.id)) {
-      upsert(draft, rowNumber);
-      setBanner("The event was saved, but reading the events tab did not return it. It is shown here until the next successful reload.");
+      edits -= 1;
+      items = snapshot;
+      remember();
+      document.dispatchEvent(new CustomEvent("family-events"));
+      report(err, "Could not save the event.");
     }
   }
 
@@ -206,25 +271,38 @@ const EVENTS = (function () {
     const ok = window.confirm("Delete this event?");
     if (!ok) return;
     const id = editing.id;
-    await SHEETS.removeRow(TAB, editing._row);
+    const rowNumber = editing._row;
+    const snapshot = items.map(copyItem);
+    edits += 1;
     items = items.filter(function (item) { return item.id !== id; });
+    items.forEach(function (item) {
+      if (item._row > rowNumber) item._row -= 1;
+    });
+    remember();
     document.dispatchEvent(new CustomEvent("family-events"));
     closeDialog();
     try {
-      await load();
+      await SHEETS.removeRow(TAB, rowNumber);
     } catch (err) {
-      setBanner((err.message || "Could not reload events.") + " The event was deleted.");
+      edits -= 1;
+      items = snapshot;
+      remember();
+      document.dispatchEvent(new CustomEvent("family-events"));
+      report(err, "Could not delete the event.");
     }
   }
 
   async function load() {
+    const mark = edits;
     try {
-      await SHEETS.ensureReady();
       const rows = await SHEETS.read(TAB, { unformatted: true });
+      if (mark !== edits) return items.slice();
       items = rows.map(mapRow).filter(function (item) {
         return item.id && item.title && item.date && item.id !== "id";
       });
+      edits = 0;
       setBanner("");
+      remember();
       document.dispatchEvent(new CustomEvent("family-events"));
       return items.slice();
     } catch (err) {
@@ -292,7 +370,10 @@ const EVENTS = (function () {
     add: add,
     inRange: inRange,
     onDay: onDay,
-    upcoming: upcoming
+    upcoming: upcoming,
+    showCached: showCached,
+    applyRows: applyRows,
+    failLoad: failLoad
   };
 })();
 window.EVENTS = EVENTS;

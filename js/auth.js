@@ -130,6 +130,9 @@ const AUTH = (function () {
 
   function signOut() {
     const current = token;
+    CACHE.bump();
+    CACHE.clear();
+    CACHE.hideNote();
     clearSession();
     if (current && gisReady()) {
       google.accounts.oauth2.revoke(current, function () {});

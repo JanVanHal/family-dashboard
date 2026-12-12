@@ -6,6 +6,8 @@ Two clocks show Local time (the timezone from Settings, default Asia/Bangkok) an
 
 Weather comes from Open-Meteo and needs no key. The default place is Chiang Rai. It shows before anyone signs in, including on the setup page.
 
+Opening the dashboard shows the last loaded calendars, local events, family list, lists, chores, to-dos, meals, messages, info, inbox, and weather straight away. A small note says updating…, then updated with the time, once a fresh copy has arrived. Google calendars, Gmail, and every sheet tab load at the same time. The sheet tabs are read in one batch. A section that fails shows its own error and does not stop the others. That saved copy is stored in this browser for the signed-in Google account, so a shared device does not mix inboxes or calendars. Sign out clears that account's copy. Adding, editing, ticking, or deleting updates the screen immediately and still writes to the sheet. If the write fails, that section shows the error. Gmail stays read-only.
+
 ## Set up Google
 
 1. Create a Google Cloud project. In APIs & Services, enable these three APIs: Google Calendar API, Gmail API, and Google Sheets API.

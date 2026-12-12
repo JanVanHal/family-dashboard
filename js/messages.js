@@ -2,6 +2,7 @@
 const MESSAGES = (function () {
   let items = [];
   let loadError = "";
+  let edits = 0;
   let tail = Promise.resolve();
 
   function enqueue(fn) {
@@ -116,27 +117,100 @@ const MESSAGES = (function () {
     paintHome();
   }
 
-  async function reload() {
-    const rows = await SHEETS.read("messages");
-    items = rows.map(function (row) {
-      return {
-        id: row.id.trim(),
-        author: row.author.trim() || "Someone",
-        body: row.body.trim(),
-        at: row.at.trim(),
-        _row: row._row
-      };
-    }).filter(function (item) { return item.id && item.body; });
+  function copyItem(item) {
+    return { id: item.id, author: item.author, body: item.body, at: item.at, _row: item._row };
+  }
+
+  function mapRow(row) {
+    return {
+      id: row.id.trim(),
+      author: row.author.trim() || "Someone",
+      body: row.body.trim(),
+      at: row.at.trim(),
+      _row: row._row
+    };
+  }
+
+  function remember() {
+    CACHE.set("messages", items.map(copyItem));
+  }
+
+  function showCached() {
+    const cached = CACHE.get("messages");
+    items = [];
+    edits = 0;
+    if (Array.isArray(cached)) {
+      cached.forEach(function (row) {
+        if (!row || !row.id || !row.body) return;
+        items.push({
+          id: String(row.id),
+          author: String(row.author || "Someone"),
+          body: String(row.body),
+          at: String(row.at || ""),
+          _row: Number(row._row) || 0
+        });
+      });
+    }
     loadError = "";
     render();
   }
 
+  function applyRows(rows) {
+    if (edits) return;
+    items = (rows || []).map(mapRow).filter(function (item) { return item.id && item.body; });
+    loadError = "";
+    remember();
+    render();
+  }
+
+  function failLoad(err) {
+    loadError = (err && err.message) || "Could not load messages.";
+    paintHome();
+    setStatus(loadError, true);
+  }
+
+  async function reload() {
+    const mark = edits;
+    const rows = await SHEETS.read("messages");
+    if (mark !== edits) return;
+    items = rows.map(mapRow).filter(function (item) { return item.id && item.body; });
+    edits = 0;
+    loadError = "";
+    remember();
+    render();
+  }
+
   async function post(body) {
-    setStatus("Posting…");
-    await SHEETS.append("messages", [SHEETS.newId(), authorName(), body, new Date().toISOString()]);
+    const draft = {
+      id: SHEETS.newId(),
+      author: authorName(),
+      body: body,
+      at: new Date().toISOString(),
+      _row: 0
+    };
+    edits += 1;
+    items.push(draft);
+    remember();
+    render();
     const input = document.getElementById("msg-text");
     if (input && input.value.trim() === body) input.value = "";
-    await reload();
+    try {
+      let row = await SHEETS.append("messages", [draft.id, draft.author, draft.body, draft.at]);
+      if (!(row > 1)) {
+        const found = (await SHEETS.read("messages")).find(function (rowItem) {
+          return String(rowItem.id || "").trim() === draft.id;
+        });
+        row = found ? found._row : 0;
+      }
+      draft._row = row;
+      remember();
+    } catch (err) {
+      edits -= 1;
+      items = items.filter(function (row) { return row.id !== draft.id; });
+      remember();
+      render();
+      throw err;
+    }
   }
 
   async function removeMessage(id) {
@@ -144,9 +218,27 @@ const MESSAGES = (function () {
     if (!item) return;
     const ok = window.confirm("Remove this note?");
     if (!ok) return;
-    setStatus("Removing…");
-    await SHEETS.removeRow("messages", item._row);
-    await reload();
+    if (!(item._row > 1)) {
+      setStatus("This note is still saving. Try again in a moment.", true);
+      return;
+    }
+    const snapshot = items.map(copyItem);
+    edits += 1;
+    items = items.filter(function (row) { return row.id !== id; });
+    items.forEach(function (row) {
+      if (row._row > item._row) row._row -= 1;
+    });
+    remember();
+    render();
+    try {
+      await SHEETS.removeRow("messages", item._row);
+    } catch (err) {
+      edits -= 1;
+      items = snapshot;
+      remember();
+      render();
+      throw err;
+    }
   }
 
   function load() {
@@ -184,5 +276,12 @@ const MESSAGES = (function () {
     });
   }
 
-  return { bind: bind, load: load, paintHome: paintHome };
+  return {
+    bind: bind,
+    load: load,
+    paintHome: paintHome,
+    showCached: showCached,
+    applyRows: applyRows,
+    failLoad: failLoad
+  };
 })();

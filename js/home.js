@@ -169,6 +169,13 @@ const HOME = (function () {
         });
       }
     });
+    document.addEventListener("calendar-ready", function () {
+      if (shownIso && AUTH.getToken()) {
+        paintEvents(shownIso).catch(function (err) {
+          setTodayError(err.message || "Could not load today's events.");
+        });
+      }
+    });
     document.addEventListener("place-changed", function (event) {
       if (event.detail && !event.detail.clock) return;
       const iso = paintClock();

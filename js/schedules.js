@@ -3,6 +3,7 @@ const SCHEDULES = (function () {
   let shifts = [];
   let anchor = TIME.todayIso();
   let editing = null;
+  let edits = 0;
 
   function pillInk(hex) {
     const raw = String(hex || "").replace("#", "");
@@ -25,15 +26,65 @@ const SCHEDULES = (function () {
   }
 
   function mapRow(row) {
+    const date = TIME.sheetDay(row.date) || String(row.date || "").trim();
     return {
-      id: row.id,
-      memberId: row.memberId,
-      date: row.date,
-      start: hm(row.start),
-      end: hm(row.end),
-      repeat: row.repeat === "yes",
+      id: String(row.id || "").trim(),
+      memberId: String(row.memberId || "").trim(),
+      date: date,
+      start: TIME.sheetClock(row.start) || hm(row.start),
+      end: TIME.sheetClock(row.end) || hm(row.end),
+      repeat: row.repeat === "yes" || row.repeat === true,
       _row: row._row
     };
+  }
+
+  function copyShift(shift) {
+    return {
+      id: shift.id,
+      memberId: shift.memberId,
+      date: shift.date,
+      start: shift.start,
+      end: shift.end,
+      repeat: shift.repeat,
+      _row: shift._row
+    };
+  }
+
+  function remember() {
+    CACHE.set("schedules", shifts.map(copyShift));
+  }
+
+  function showCached() {
+    const cached = CACHE.get("schedules");
+    shifts = [];
+    edits = 0;
+    if (Array.isArray(cached)) {
+      cached.forEach(function (row) {
+        if (!row || !row.id) return;
+        shifts.push({
+          id: String(row.id),
+          memberId: String(row.memberId || ""),
+          date: String(row.date || ""),
+          start: hm(row.start),
+          end: hm(row.end),
+          repeat: row.repeat === true || row.repeat === "yes",
+          _row: Number(row._row) || 0
+        });
+      });
+    }
+    render();
+  }
+
+  function applyRows(rows) {
+    if (edits) return;
+    shifts = (rows || []).map(mapRow).filter(function (shift) { return shift.id; });
+    remember();
+    render();
+    document.dispatchEvent(new CustomEvent("shifts-changed"));
+  }
+
+  function failLoad(err) {
+    setStatus((err && err.message) || "Could not load shifts.", true);
   }
 
   function occursOn(shift, iso) {
@@ -199,9 +250,12 @@ const SCHEDULES = (function () {
   }
 
   async function load() {
-    await SHEETS.ensureReady();
+    const mark = edits;
     const rows = await SHEETS.read("schedules");
+    if (mark !== edits) return shifts.slice();
     shifts = rows.map(mapRow).filter(function (shift) { return shift.id; });
+    edits = 0;
+    remember();
     render();
     document.dispatchEvent(new CustomEvent("shifts-changed"));
     return shifts.slice();
@@ -215,7 +269,8 @@ const SCHEDULES = (function () {
       date: document.getElementById("shift-date").value,
       start: hm(document.getElementById("shift-start").value),
       end: hm(document.getElementById("shift-end").value),
-      repeat: document.getElementById("shift-repeat").checked
+      repeat: document.getElementById("shift-repeat").checked,
+      _row: editing ? editing._row : 0
     };
     if (!draft.memberId || !draft.date || !draft.start || !draft.end) {
       setStatus("Choose a member, a day, and both times.", true);
@@ -225,15 +280,40 @@ const SCHEDULES = (function () {
       setStatus("Start and end time need to be different.", true);
       return;
     }
-    setStatus("Saving shift…");
-    if (editing) {
-      await SHEETS.writeRow("schedules", editing._row, SHEETS.shiftValues(draft));
-    } else {
-      await SHEETS.append("schedules", SHEETS.shiftValues(draft));
+    if (editing && !(editing._row > 1)) {
+      setStatus("This shift is still saving. Try again in a moment.", true);
+      return;
     }
+    const snapshot = shifts.map(copyShift);
+    edits += 1;
+    const index = shifts.findIndex(function (shift) { return shift.id === draft.id; });
+    if (index >= 0) shifts[index] = draft;
+    else shifts.push(draft);
+    remember();
     closeDialog();
-    await load();
+    render();
     setStatus("Shift saved. Times are " + TIME.zoneLabel() + " time.");
+    try {
+      if (draft._row > 1) {
+        await SHEETS.writeRow("schedules", draft._row, SHEETS.shiftValues(draft));
+      } else {
+        let row = await SHEETS.append("schedules", SHEETS.shiftValues(draft));
+        if (!(row > 1)) {
+          const found = (await SHEETS.read("schedules")).find(function (rowItem) {
+            return String(rowItem.id || "").trim() === draft.id;
+          });
+          row = found ? found._row : 0;
+        }
+        draft._row = row;
+        remember();
+      }
+    } catch (err) {
+      edits -= 1;
+      shifts = snapshot;
+      remember();
+      render();
+      throw err;
+    }
   }
 
   async function removeEditing() {
@@ -242,11 +322,31 @@ const SCHEDULES = (function () {
     const who = member ? MEMBERS.named(member) : "this shift";
     const extra = editing.repeat ? " This removes the weekly repeat too." : "";
     if (!window.confirm("Delete the shift for " + who + "?" + extra)) return;
-    setStatus("Deleting…");
-    await SHEETS.removeRow("schedules", editing._row);
+    if (!(editing._row > 1)) {
+      setStatus("This shift is still saving. Try again in a moment.", true);
+      return;
+    }
+    const snapshot = shifts.map(copyShift);
+    const rowNumber = editing._row;
+    const id = editing.id;
+    edits += 1;
+    shifts = shifts.filter(function (shift) { return shift.id !== id; });
+    shifts.forEach(function (shift) {
+      if (shift._row > rowNumber) shift._row -= 1;
+    });
+    remember();
     closeDialog();
-    await load();
+    render();
     setStatus("Shift deleted.");
+    try {
+      await SHEETS.removeRow("schedules", rowNumber);
+    } catch (err) {
+      edits -= 1;
+      shifts = snapshot;
+      remember();
+      render();
+      throw err;
+    }
   }
 
   function move(days) {
@@ -281,6 +381,9 @@ const SCHEDULES = (function () {
     bind: bind,
     load: load,
     shiftsOn: shiftsOn,
-    render: render
+    render: render,
+    showCached: showCached,
+    applyRows: applyRows,
+    failLoad: failLoad
   };
 })();

@@ -12,11 +12,32 @@ const WEATHER = (function () {
     night: '<path d="M15.2 3.4a7.2 7.2 0 1 0 5.2 11.6A6.3 6.3 0 0 1 15.2 3.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'
   };
 
+  const STORE = "family-dashboard-weather";
   let last = null;
   let lastKey = "";
   let errorText = "";
   let lastFetch = 0;
   let started = false;
+
+  function readStore() {
+    try {
+      const raw = localStorage.getItem(STORE);
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      if (!saved || !saved.key || !saved.data) return null;
+      return saved;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writeStore(key, data) {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ key: key, data: data }));
+    } catch (err) {
+      /* private mode or a full disk */
+    }
+  }
 
   function placeName() {
     return (typeof PLACE !== "undefined" && PLACE.spot) ? PLACE.spot().name : "Chiang Rai";
@@ -180,6 +201,7 @@ const WEATHER = (function () {
       if (!data.current) throw new Error("Weather for " + name + " did not load.");
       last = data;
       errorText = "";
+      writeStore(key, data);
     } catch (err) {
       if (spotKey() !== key) return;
       errorText = "Weather for " + name + " did not load.";
@@ -190,6 +212,14 @@ const WEATHER = (function () {
   function start() {
     if (started) return;
     started = true;
+    const saved = readStore();
+    const key = spotKey();
+    if (saved && saved.key === key && saved.data && saved.data.current) {
+      last = saved.data;
+      lastKey = key;
+      errorText = "";
+      paint();
+    }
     refresh(true);
     setInterval(function () { refresh(false); }, 30 * 60 * 1000);
     document.addEventListener("visibilitychange", function () {
