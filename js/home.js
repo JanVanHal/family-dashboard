@@ -1,7 +1,7 @@
-/* Today: two clocks, Google plus local events, and today's local events. */
+/* Today: two clocks, plus Google and local events on the Today card. */
 const HOME = (function () {
   const SIZE_KEY = "family-dashboard-clock-size";
-  const SIZES = ["small", "medium", "large", "xlarge"];
+  const SIZES = ["small", "medium", "large"];
   let timer = null;
   let shownIso = "";
   let clockSize = "small";
@@ -52,11 +52,6 @@ const HOME = (function () {
     return item;
   }
 
-  function paintLocal(iso) {
-    const rows = window.EVENTS ? EVENTS.onDay(iso).map(eventRow) : [];
-    fill("today-local", "No local events today.", rows);
-  }
-
   function setTodayError(message) {
     const el = document.getElementById("today-events-error");
     if (!el) return;
@@ -90,7 +85,7 @@ const HOME = (function () {
   }
 
   function applyClockSize(size) {
-    const next = SIZES.indexOf(size) >= 0 ? size : "small";
+    const next = size === "xlarge" ? "large" : (SIZES.indexOf(size) >= 0 ? size : "small");
     clockSize = next;
     const card = document.getElementById("clock-card");
     if (card) {
@@ -113,7 +108,6 @@ const HOME = (function () {
   }
 
   async function refresh(iso) {
-    paintLocal(iso);
     paintSummaries();
     await paintEvents(iso);
   }
@@ -157,7 +151,6 @@ const HOME = (function () {
     });
     document.addEventListener("family-data", function () {
       if (shownIso && AUTH.getToken()) {
-        paintLocal(shownIso);
         paintEvents(shownIso).catch(function (err) {
           setTodayError(err.message || "Could not load today's events.");
         });
@@ -165,7 +158,6 @@ const HOME = (function () {
     });
     document.addEventListener("family-events", function () {
       if (!shownIso || !AUTH.getToken()) return;
-      paintLocal(shownIso);
       paintEvents(shownIso).catch(function (err) {
         setTodayError(err.message || "Could not load today's events.");
       });

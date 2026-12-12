@@ -2,7 +2,7 @@
 (function () {
   const THEME_KEY = "family-dashboard-theme";
   const VIEWS = [
-    "view-setup", "view-signin", "view-home", "view-calendar", "view-schedules", "view-members",
+    "view-setup", "view-signin", "view-home", "view-calendar", "view-members",
     "view-mail", "view-shopping", "view-chores", "view-todos", "view-messages", "view-meals", "view-info",
     "view-settings"
   ];
@@ -276,7 +276,6 @@
             else noteError(err);
           });
         }
-        if (view === "schedules") LOCALCAL.render();
         const openers = {
           mail: GMAIL,
           shopping: SHOPPING,

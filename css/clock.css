@@ -1,11 +1,13 @@
-/* Two wall clocks and a per-device size. Default is small. */
+/* Two wall clocks and a per-device size. Default is small. S, M, and L. */
 .clock-card { text-align: center; padding: 16px 14px 18px; }
+#home-sections > [data-section="clock"] { grid-column: 1 / -1; }
+.clock-card .section-head { text-align: left; margin-bottom: 8px; }
 .clock-size {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 .clock-size .seg-btn {
   min-height: 36px;
@@ -32,10 +34,10 @@
 .clock-card.clock-size-small .clock-date { font-size: 0.92rem; }
 .clock-card.clock-size-medium .clock { font-size: clamp(2rem, 5vw, 3.4rem); }
 .clock-card.clock-size-medium .clock-date { font-size: 1.05rem; }
-.clock-card.clock-size-large .clock { font-size: clamp(2.6rem, 7vw, 5.2rem); }
-.clock-card.clock-size-large .clock-date { font-size: 1.25rem; }
-.clock-card.clock-size-xlarge .clock { font-size: clamp(3rem, 10vw, 7.5rem); }
-.clock-card.clock-size-xlarge .clock-date { font-size: 1.45rem; }
+.clock-card.clock-size-large .clock,
+.clock-card.clock-size-xlarge .clock { font-size: clamp(2.6rem, 7vw, 5.2rem); }
+.clock-card.clock-size-large .clock-date,
+.clock-card.clock-size-xlarge .clock-date { font-size: 1.25rem; }
 
 @media (max-width: 640px) {
   .clock-pair { grid-template-columns: 1fr; gap: 16px; }
@@ -46,8 +48,6 @@
   .clock-card.clock-size-large,
   .clock-card.clock-size-xlarge {
     min-height: 28vh;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
   }
+  .clock-card.is-collapsed { min-height: 0; }
 }

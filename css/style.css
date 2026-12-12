@@ -257,9 +257,14 @@ body.is-home-dragging .drag-handle { cursor: grabbing; }
   background: transparent;
   border: 0;
 }
-.day-cell { padding: 8px; min-height: 92px; display: flex; flex-direction: column; gap: 6px; }
+.day-cell { padding: 8px; min-height: 92px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
 .day-cell.is-today { outline: 2px solid var(--accent); }
+.day-cell.is-selected { box-shadow: inset 0 0 0 2px var(--sage); }
 .day-cell.is-out { opacity: 0.45; }
+.cal-day { width: 100%; justify-self: start; }
+.cal-day .section-head { margin-bottom: 4px; }
+.day-detail { display: grid; gap: 2px; min-width: 0; }
+.day-note { white-space: pre-wrap; }
 .day-num { font-weight: 750; font-size: 0.95rem; }
 .event-pill, .shift-pill {
   display: block;
@@ -365,13 +370,9 @@ input[type="color"] { width: 72px; height: var(--tap); border: 0; background: tr
     margin-bottom: 18px;
     padding: 6px;
   }
+  .cal-day { width: 50%; }
   .home-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .clock-card {
-    min-height: 28vh;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-  }
+  .clock-card { min-height: 0; }
 }
 
 @media (min-width: 1200px) {

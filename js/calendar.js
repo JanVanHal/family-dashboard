@@ -68,17 +68,49 @@ const CALENDAR = (function () {
     return items;
   }
 
+  function plain(value) {
+    return String(value || "")
+      .replace(/<\s*br\s*\/?>/gi, "\n")
+      .replace(/<\s*\/\s*p\s*>/gi, "\n")
+      .replace(/<[^>]*>/g, "")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, "\"")
+      .replace(/&#39;/g, "'")
+      .trim();
+  }
+
+  function googleWho(item) {
+    const people = [];
+    (item.attendees || []).forEach(function (person) {
+      if (person.resource || person.responseStatus === "declined") return;
+      const name = person.displayName || person.email || "";
+      if (name && people.indexOf(name) === -1) people.push(name);
+    });
+    if (people.length) return people.join(", ");
+    if (item.organizer) return item.organizer.displayName || item.organizer.email || "";
+    return "";
+  }
+
   function pushSpan(out, item, cal, startIso, endIso, fromIso, untilIso, timeFor) {
     let iso = fromIso;
     let guard = 0;
+    const allDay = Boolean(item.start && item.start.date);
     while (iso < untilIso && iso < endIso && guard < 120) {
       if (iso >= startIso) {
         out.push({
           iso: iso,
           title: item.summary || "(No title)",
           time: timeFor(iso),
+          allDay: allDay,
           calendarId: cal.id,
-          colour: cal.backgroundColor || "#e7b089"
+          calendarName: cal.summary || cal.id || "Calendar",
+          colour: cal.backgroundColor || "#e7b089",
+          location: plain(item.location),
+          description: plain(item.description),
+          who: googleWho(item)
         });
       }
       iso = TIME.addDays(iso, 1);
@@ -170,6 +202,9 @@ const CALENDAR = (function () {
     if (!grid || !title) return;
     const today = TIME.todayIso();
     const spec = rangeForView();
+    const visible = spec.cells.map(function (cell) { return cell.iso; });
+    CALDAY.sync(visible, viewEvents);
+    const openIso = CALDAY.selected();
     title.textContent = mode === "month" ? TIME.monthTitle(anchor) : TIME.weekTitle(anchor);
     grid.replaceChildren();
     TIME.WEEKDAYS.forEach(function (name) {
@@ -181,8 +216,10 @@ const CALENDAR = (function () {
     spec.cells.forEach(function (cell) {
       const el = document.createElement("div");
       const out = mode === "month" && !cell.inMonth;
-      el.className = "day-cell" + (cell.iso === today ? " is-today" : "") + (out ? " is-out" : "");
+      el.className = "day-cell" + (cell.iso === today ? " is-today" : "") + (cell.iso === openIso ? " is-selected" : "") + (out ? " is-out" : "");
+      el.dataset.iso = cell.iso;
       el.dataset.label = TIME.dayLabel(cell.iso);
+      el.addEventListener("click", function () { CALDAY.open(cell.iso, viewEvents); });
       const num = document.createElement("div");
       num.className = "day-num";
       num.textContent = String(Number(cell.iso.slice(8)));
@@ -205,7 +242,10 @@ const CALENDAR = (function () {
         }
         pill.append(document.createTextNode(event.title));
         if (event.family) {
-          pill.addEventListener("click", function () { EVENTS.edit(event.familyId); });
+          pill.addEventListener("click", function (clickEvent) {
+            clickEvent.stopPropagation();
+            EVENTS.edit(event.familyId);
+          });
         }
         el.append(pill);
       });
@@ -280,6 +320,7 @@ const CALENDAR = (function () {
     anchor = TIME.todayIso();
     mode = "week";
     refreshEpoch += 1;
+    CALDAY.close();
   }
 
   function remixFamily() {
@@ -322,6 +363,7 @@ const CALENDAR = (function () {
       anchor = TIME.todayIso();
       refresh().catch(function (err) { setStatus(err.message, true); });
     });
+    CALDAY.bind();
     document.addEventListener("family-data", function () {
       if (AUTH.getToken()) render();
     });
