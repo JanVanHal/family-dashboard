@@ -1,10 +1,10 @@
 # Family Home
 
-A small home dashboard for Jan's family in Chiang Rai. It runs as a static site on GitHub Pages at https://janvanhal.github.io/family-dashboard/. There is no server. Each person signs in with their own Google account. Shared lists live in one Google Sheet.
+A small home dashboard for your family. It runs as a static site on GitHub Pages at https://janvanhal.github.io/family-dashboard/. There is no server. Each person signs in with their own Google account. Shared lists live in one Google Sheet.
 
 Two clock cards show Local time (the timezone from Settings, default Asia/Bangkok) and Amsterdam (Europe/Amsterdam, 24-hour, with daylight saving). The time is about 2.5–3rem and shrinks with the card so HH:MM:SS always fits. The zone and the date each sit on one small line. The cards stay no taller than Weather and Today, and each is the same width as the other home cards. The week starts on Monday. Sign-in uses Google Identity Services in the browser. `js/config.js` holds `CLIENT_ID` and `SHEET_ID`. Both are empty in the repo until you fill them in. Values saved in the browser win over that file. The client ID is not a secret. Never put a client secret, API key, or refresh token in this repo.
 
-Weather comes from Open-Meteo and needs no key. The default place is Chiang Rai. It shows before anyone signs in, including on the setup page.
+Weather comes from Open-Meteo and needs no key. The default place is Chiang Mai. It shows before anyone signs in, including on the setup page.
 
 Opening the dashboard shows the last loaded calendars, local events, family list, lists, chores, to-dos, meals, messages, info, inbox, and weather straight away. A small note says updating…, then updated with the time, once a fresh copy has arrived. Google calendars, Gmail, and every sheet tab load at the same time. The sheet tabs are read in one batch. A section that fails shows its own error and does not stop the others. That saved copy is stored in this browser for the signed-in Google account, so a shared device does not mix inboxes or calendars. Sign out clears that account's copy. Adding, editing, ticking, or deleting updates the screen immediately and still writes to the sheet. If the write fails, that section shows the error. Gmail stays read-only.
 
