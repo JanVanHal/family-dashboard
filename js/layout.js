@@ -1,7 +1,8 @@
 /* Home section order and collapsed state, saved on this browser only. */
 const LAYOUT = (function () {
   const KEY = "family-dashboard-home-layout";
-  const ORDER = ["clock", "events", "weather", "chores", "todos", "meals", "messages", "mail"];
+  const ORDER = ["clock-local", "clock-amsterdam", "events", "weather", "chores", "todos", "meals", "messages", "mail"];
+  const CLOCKS = ["clock-local", "clock-amsterdam"];
 
   let drag = null;
 
@@ -60,6 +61,12 @@ const LAYOUT = (function () {
     return { order: order, collapsed: collapsed };
   }
 
+  function expand(id) {
+    if (id === "clock") return CLOCKS.slice();
+    if (id === "shifts" || id === "local") return [];
+    return [id];
+  }
+
   function apply(saved) {
     const root = document.getElementById("home-sections");
     if (!root) return;
@@ -71,17 +78,26 @@ const LAYOUT = (function () {
     const order = [];
     const source = saved && Array.isArray(saved.order) ? saved.order : [];
     source.forEach(function (id) {
-      const key = id === "shifts" || id === "local" ? "" : id;
-      if (key && byId[key] && order.indexOf(key) === -1) order.push(key);
+      expand(id).forEach(function (key) {
+        if (byId[key] && order.indexOf(key) === -1) order.push(key);
+      });
     });
-    if (byId.clock && order.indexOf("clock") === -1) order.unshift("clock");
+    const hadClock = source.indexOf("clock") !== -1 || source.indexOf("clock-local") !== -1 || source.indexOf("clock-amsterdam") !== -1;
+    if (!hadClock) {
+      CLOCKS.slice().reverse().forEach(function (id) {
+        if (byId[id] && order.indexOf(id) === -1) order.unshift(id);
+      });
+    }
     ORDER.forEach(function (id) {
       if (byId[id] && order.indexOf(id) === -1) order.push(id);
     });
     order.forEach(function (id) { root.append(byId[id]); });
     const collapsed = saved && saved.collapsed && typeof saved.collapsed === "object" ? saved.collapsed : {};
+    const oldClockHidden = !!collapsed.clock;
     order.forEach(function (id) {
-      setCollapsed(byId[id], !!collapsed[id]);
+      let hidden = !!collapsed[id];
+      if ((id === "clock-local" || id === "clock-amsterdam") && collapsed[id] === undefined && oldClockHidden) hidden = true;
+      setCollapsed(byId[id], hidden);
     });
   }
 

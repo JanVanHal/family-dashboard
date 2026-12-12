@@ -4,9 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Family Home</title>
+  <script>
+    (function () {
+      try {
+        var mode = localStorage.getItem("family-dashboard-theme");
+        var palette = localStorage.getItem("family-dashboard-palette");
+        if (mode !== "dark" && mode !== "light") {
+          mode = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.setAttribute("data-theme", mode);
+        if (palette === "terracotta" || palette === "ocean" || palette === "forest" || palette === "lavender") {
+          document.documentElement.setAttribute("data-palette", palette);
+        }
+      } catch (err) {
+        /* storage blocked; terracotta light stays the default */
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/picks.css">
   <link rel="stylesheet" href="css/clock.css">
+  <link rel="stylesheet" href="css/theme.css">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -80,37 +98,29 @@
       </section>
 
       <section id="view-home" class="view" hidden>
-        <div class="home-tools">
-          <p class="muted">Drag a section by its handle. Hide or show it with the button on the title.</p>
-          <button type="button" id="home-reset-layout" class="btn ghost">Reset layout</button>
-        </div>
         <div id="home-sections" class="home-sections">
-          <article class="card clock-card home-section clock-size-small" id="clock-card" data-section="clock">
+          <article class="card clock-card home-section" id="clock-local" data-section="clock-local">
             <header class="section-head">
-              <button type="button" class="drag-handle" aria-label="Drag Clock"><span class="grip" aria-hidden="true"></span></button>
-              <h2>Clock</h2>
-              <div class="section-actions">
-                <div class="clock-size" role="group" aria-label="Clock size">
-                  <button type="button" class="seg-btn is-active" data-clock-size="small" aria-pressed="true" aria-label="Small">S</button>
-                  <button type="button" class="seg-btn" data-clock-size="medium" aria-pressed="false" aria-label="Medium">M</button>
-                  <button type="button" class="seg-btn" data-clock-size="large" aria-pressed="false" aria-label="Large">L</button>
-                </div>
-                <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
-              </div>
+              <button type="button" class="drag-handle" aria-label="Drag Local"><span class="grip" aria-hidden="true"></span></button>
+              <h2>Local</h2>
+              <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
             </header>
             <div class="section-body">
-              <div class="clock-pair">
-                <div class="clock-face">
-                  <p class="kicker">Local</p>
-                  <p id="clock-time" class="clock">--:--:--</p>
-                  <p id="clock-date" class="clock-date"></p>
-                </div>
-                <div class="clock-face">
-                  <p class="kicker">Amsterdam</p>
-                  <p id="clock-amsterdam" class="clock">--:--:--</p>
-                  <p id="clock-amsterdam-date" class="clock-date"></p>
-                </div>
-              </div>
+              <p id="clock-zone" class="kicker clock-zone"></p>
+              <p id="clock-time" class="clock">--:--:--</p>
+              <p id="clock-date" class="clock-date"></p>
+            </div>
+          </article>
+          <article class="card clock-card home-section" id="clock-amsterdam-card" data-section="clock-amsterdam">
+            <header class="section-head">
+              <button type="button" class="drag-handle" aria-label="Drag Amsterdam"><span class="grip" aria-hidden="true"></span></button>
+              <h2>Amsterdam</h2>
+              <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+            </header>
+            <div class="section-body">
+              <p class="kicker">Europe/Amsterdam</p>
+              <p id="clock-amsterdam" class="clock">--:--:--</p>
+              <p id="clock-amsterdam-date" class="clock-date"></p>
             </div>
           </article>
           <article class="card home-section" data-section="events">
@@ -340,6 +350,33 @@
           <p id="settings-copy-status" class="muted" hidden></p>
         </article>
         <article class="card">
+          <h2>Colours</h2>
+          <p class="muted">Saved on this browser. Each set works in light and dark mode.</p>
+          <div class="palette-choices" role="group" aria-label="Colour set">
+            <button type="button" class="palette-choice is-active" data-palette-choice="terracotta" aria-pressed="true">
+              <span class="palette-swatch" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span>Terracotta</span>
+            </button>
+            <button type="button" class="palette-choice" data-palette-choice="ocean" aria-pressed="false">
+              <span class="palette-swatch" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span>Ocean</span>
+            </button>
+            <button type="button" class="palette-choice" data-palette-choice="forest" aria-pressed="false">
+              <span class="palette-swatch" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span>Forest</span>
+            </button>
+            <button type="button" class="palette-choice" data-palette-choice="lavender" aria-pressed="false">
+              <span class="palette-swatch" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span>Lavender</span>
+            </button>
+          </div>
+        </article>
+        <article class="card">
+          <h2>Home layout</h2>
+          <p class="muted">Put the home cards back in their original order and show every card.</p>
+          <button type="button" id="home-reset-layout" class="btn">Reset layout</button>
+        </article>
+        <article class="card">
           <h2>Place and time</h2>
           <p class="muted">Weather uses this place. Dates and times use this timezone. Amounts use this currency. Saved on this browser. Shifts can still show Brussels time as well.</p>
           <form id="place-form" class="place-form">
@@ -502,6 +539,7 @@
   <script src="js/info.js"></script>
   <script src="js/home.js"></script>
   <script src="js/layout.js"></script>
+  <script src="js/theme.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

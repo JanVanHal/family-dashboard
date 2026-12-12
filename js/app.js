@@ -1,6 +1,5 @@
 /* Wires panels, theme, setup, and sign-in. New panels: add a nav button, a section, and a js file. */
 (function () {
-  const THEME_KEY = "family-dashboard-theme";
   const VIEWS = [
     "view-setup", "view-signin", "view-home", "view-calendar", "view-members",
     "view-mail", "view-shopping", "view-chores", "view-todos", "view-messages", "view-meals", "view-info",
@@ -19,25 +18,6 @@
   function markNav(name) {
     document.querySelectorAll(".nav-btn").forEach(function (button) {
       button.classList.toggle("is-active", button.getAttribute("data-view") === name);
-    });
-  }
-
-  function applyTheme(theme) {
-    document.documentElement.setAttribute("data-theme", theme);
-    const button = document.getElementById("theme-toggle");
-    const dark = theme === "dark";
-    button.textContent = dark ? "Light" : "Dark";
-    button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-  }
-
-  function initTheme() {
-    const saved = localStorage.getItem(THEME_KEY);
-    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    applyTheme(saved || (prefersDark ? "dark" : "light"));
-    document.getElementById("theme-toggle").addEventListener("click", function () {
-      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      localStorage.setItem(THEME_KEY, next);
-      applyTheme(next);
     });
   }
 
@@ -256,7 +236,7 @@
   }
 
   function boot() {
-    initTheme();
+    THEME.bind();
     WEATHER.start();
     MEMBERS.bind();
     SCHEDULES.bind();

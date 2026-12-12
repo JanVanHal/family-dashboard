@@ -1,10 +1,7 @@
-/* Today: two clocks, plus Google and local events on the Today card. */
+/* Today: Local and Amsterdam clocks, plus Google and local events. */
 const HOME = (function () {
-  const SIZE_KEY = "family-dashboard-clock-size";
-  const SIZES = ["small", "medium", "large"];
   let timer = null;
   let shownIso = "";
-  let clockSize = "small";
 
   function fill(id, emptyText, rows) {
     const list = document.getElementById(id);
@@ -75,6 +72,8 @@ const HOME = (function () {
 
   function paintClock() {
     const faces = TIME.clocks(new Date());
+    const zone = document.getElementById("clock-zone");
+    if (zone) zone.textContent = TIME.zoneLabel();
     document.getElementById("clock-time").textContent = faces.local.time;
     document.getElementById("clock-date").textContent = faces.local.date;
     const amTime = document.getElementById("clock-amsterdam");
@@ -82,21 +81,6 @@ const HOME = (function () {
     if (amTime) amTime.textContent = faces.amsterdam.time;
     if (amDate) amDate.textContent = faces.amsterdam.date;
     return faces.local.iso;
-  }
-
-  function applyClockSize(size) {
-    const next = size === "xlarge" ? "large" : (SIZES.indexOf(size) >= 0 ? size : "small");
-    clockSize = next;
-    const card = document.getElementById("clock-card");
-    if (card) {
-      SIZES.forEach(function (name) { card.classList.remove("clock-size-" + name); });
-      card.classList.add("clock-size-" + next);
-    }
-    document.querySelectorAll("[data-clock-size]").forEach(function (button) {
-      const on = button.getAttribute("data-clock-size") === next;
-      button.classList.toggle("is-active", on);
-      button.setAttribute("aria-pressed", on ? "true" : "false");
-    });
   }
 
   function paintSummaries() {
@@ -137,18 +121,6 @@ const HOME = (function () {
   }
 
   function bind() {
-    try {
-      clockSize = localStorage.getItem(SIZE_KEY) || "small";
-    } catch (err) {
-      clockSize = "small";
-    }
-    applyClockSize(clockSize);
-    document.querySelectorAll("[data-clock-size]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        applyClockSize(button.getAttribute("data-clock-size"));
-        try { localStorage.setItem(SIZE_KEY, clockSize); } catch (err) { /* private mode */ }
-      });
-    });
     document.addEventListener("family-data", function () {
       if (shownIso && AUTH.getToken()) {
         paintEvents(shownIso).catch(function (err) {

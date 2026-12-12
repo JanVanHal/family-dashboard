@@ -8,6 +8,7 @@
   --accent: #c4623e;
   --accent-ink: #fff8f4;
   --sage: #3e6b58;
+  --mark: #e7b089;
   --shadow: 0 10px 30px rgba(70, 42, 24, 0.08);
   --radius: 22px;
   --tap: 48px;
@@ -25,6 +26,7 @@ html[data-theme="dark"] {
   --accent: #e48966;
   --accent-ink: #2a1610;
   --sage: #8fceb4;
+  --mark: #c4846a;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   color-scheme: dark;
 }
@@ -76,7 +78,7 @@ h3 { font-size: 1.05rem; }
   width: 42px;
   height: 42px;
   border-radius: 14px;
-  background: linear-gradient(145deg, var(--accent), #e7b089);
+  background: linear-gradient(145deg, var(--accent), var(--mark));
   box-shadow: var(--shadow);
 }
 
@@ -142,24 +144,6 @@ html[data-theme="dark"] .btn.danger { color: #ffb4ac; border-color: #6a3834; }
 .view:not([hidden]) { display: grid; gap: 14px; }
 .nav[hidden] { display: none; }
 
-.clock-card { text-align: center; padding: 28px 18px 26px; }
-.clock {
-  font-size: clamp(2.7rem, 12vw, 9rem);
-  font-weight: 720;
-  letter-spacing: -0.045em;
-  line-height: 0.92;
-  font-variant-numeric: tabular-nums;
-}
-.clock-date { font-size: clamp(1.25rem, 2.6vw, 1.9rem); margin-top: 12px; }
-.clock-card .kicker { font-size: 0.95rem; }
-
-.home-tools {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
 .section-head {
   display: flex;
   align-items: center;
@@ -372,7 +356,6 @@ input[type="color"] { width: 72px; height: var(--tap); border: 0; background: tr
   }
   .cal-day { width: 50%; }
   .home-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .clock-card { min-height: 0; }
 }
 
 @media (min-width: 1200px) {
