@@ -349,6 +349,9 @@ const EVENTS = (function () {
     document.getElementById("home-add-event").addEventListener("click", function () {
       add(TIME.todayIso());
     });
+    document.getElementById("home-add-tomorrow").addEventListener("click", function () {
+      add(TIME.addDays(TIME.todayIso(), 1));
+    });
     const localAdd = document.getElementById("local-add");
     if (localAdd) {
       localAdd.addEventListener("click", function () {

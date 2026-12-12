@@ -7,6 +7,7 @@ const CALENDAR = (function () {
   let viewStart = "";
   let viewEnd = "";
   let dayCache = null;
+  let otherCache = null;
   let listEpoch = 0;
   let refreshEpoch = 0;
   let warming = null;
@@ -283,6 +284,7 @@ const CALENDAR = (function () {
   function showCached() {
     const cached = CACHE.get("calendar");
     dayCache = null;
+    otherCache = null;
     googleView = [];
     viewEvents = [];
     viewStart = "";
@@ -391,20 +393,29 @@ const CALENDAR = (function () {
     document.dispatchEvent(new CustomEvent("calendar-ready"));
   }
 
+  function readDay(iso) {
+    if (dayCache && dayCache.iso === iso) return dayCache;
+    if (otherCache && otherCache.iso === iso) return otherCache;
+    return null;
+  }
+
+  function dayResult(iso, hit) {
+    const end = TIME.addDays(iso, 1);
+    return { events: withFamily(hit.google, iso, end), error: hit.error || "" };
+  }
+
   async function eventsForDay(iso) {
     const end = TIME.addDays(iso, 1);
     const generation = CACHE.generation();
-    if (dayCache && dayCache.iso === iso) {
-      return { events: withFamily(dayCache.google, iso, end), error: dayCache.error || "" };
-    }
+    const first = readDay(iso);
+    if (first) return dayResult(iso, first);
     if (warming) {
       try { await warming; } catch (err) {
         if (CACHE.generation() !== generation) return { events: withFamily([], iso, end), error: "" };
         if (err && err.code === 401) throw err;
       }
-      if (dayCache && dayCache.iso === iso) {
-        return { events: withFamily(dayCache.google, iso, end), error: dayCache.error || "" };
-      }
+      const warmed = readDay(iso);
+      if (warmed) return dayResult(iso, warmed);
     }
     const epoch = listEpoch;
     let result = { events: [], problems: [] };
@@ -419,12 +430,18 @@ const CALENDAR = (function () {
     }
     if (CACHE.generation() !== generation) return { events: withFamily([], iso, end), error: "" };
     if (epoch !== listEpoch) {
-      if (dayCache && dayCache.iso === iso) return { events: withFamily(dayCache.google, iso, end), error: dayCache.error || "" };
+      const raced = readDay(iso);
+      if (raced) return dayResult(iso, raced);
       return eventsForDay(iso);
     }
     const problem = result.problems.length ? "Some calendars could not be read: " + result.problems.join(", ") : "";
-    dayCache = { iso: iso, google: result.events, error: problem };
-    storeCache();
+    const saved = { iso: iso, google: result.events, error: problem };
+    if (iso === TIME.todayIso()) {
+      dayCache = saved;
+      storeCache();
+    } else {
+      otherCache = saved;
+    }
     return { events: withFamily(result.events, iso, end), error: problem };
   }
 
@@ -434,6 +451,7 @@ const CALENDAR = (function () {
     viewStart = "";
     viewEnd = "";
     dayCache = null;
+    otherCache = null;
     anchor = TIME.todayIso();
     mode = "week";
     refreshEpoch += 1;
@@ -452,6 +470,7 @@ const CALENDAR = (function () {
 
   function refreshIfOpen() {
     dayCache = null;
+    otherCache = null;
     listEpoch += 1;
     const section = document.getElementById("view-calendar");
     if (!AUTH.getToken() || !section || section.hidden) return;
@@ -489,6 +508,7 @@ const CALENDAR = (function () {
     document.addEventListener("place-changed", function (event) {
       if (event.detail && !event.detail.clock) return;
       dayCache = null;
+      otherCache = null;
       listEpoch += 1;
       render();
       refreshIfOpen();

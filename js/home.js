@@ -49,25 +49,37 @@ const HOME = (function () {
     return item;
   }
 
-  function setTodayError(message) {
-    const el = document.getElementById("today-events-error");
+  function setListError(id, message) {
+    const el = document.getElementById(id);
     if (!el) return;
     el.hidden = !message;
     el.textContent = message || "";
   }
 
-  async function paintEvents(iso) {
+  async function paintOne(iso, listId, errorId, emptyText, failText) {
     try {
       const result = await CALENDAR.eventsForDay(iso);
       const events = result && result.events ? result.events : [];
-      fill("today-events", "No events today.", events.map(eventRow));
-      setTodayError(result && result.error ? result.error + " Local events are still shown." : "");
+      fill(listId, emptyText, events.map(eventRow));
+      setListError(errorId, result && result.error ? result.error + " Local events are still shown." : "");
+      return false;
     } catch (err) {
-      const local = window.EVENTS ? EVENTS.onDay(iso) : [];
-      fill("today-events", local.length ? "" : "No events today.", local.map(eventRow));
-      setTodayError(err.message || "Could not load today's events.");
-      if (err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
+      const local = EVENTS.onDay(iso);
+      fill(listId, local.length ? "" : emptyText, local.map(eventRow));
+      setListError(errorId, err.message || failText);
+      if (err.code === 401) {
+        document.dispatchEvent(new CustomEvent("auth-expired"));
+        return true;
+      }
+      return false;
     }
+  }
+
+  async function paintEvents(iso) {
+    const expired = await paintOne(iso, "today-events", "today-events-error", "No events today.", "Could not load today's events.");
+    if (expired) return;
+    const next = TIME.addDays(iso, 1);
+    await paintOne(next, "tomorrow-events", "tomorrow-events-error", "No events tomorrow.", "Could not load tomorrow's events.");
   }
 
   function paintClock() {
@@ -101,6 +113,7 @@ const HOME = (function () {
     shownIso = paintClock();
     refresh(shownIso).catch(function (err) {
       fill("today-events", err.message, []);
+      fill("tomorrow-events", err.message, []);
       if (err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
     });
     timer = setInterval(function () {
@@ -108,7 +121,8 @@ const HOME = (function () {
       if (iso !== shownIso) {
         shownIso = iso;
         refresh(iso).catch(function (err) {
-          setTodayError(err.message || "Could not refresh today.");
+          setListError("today-events-error", err.message || "Could not refresh today.");
+          setListError("tomorrow-events-error", err.message || "Could not refresh tomorrow.");
         });
       }
     }, 1000);
@@ -121,30 +135,49 @@ const HOME = (function () {
   }
 
   function bind() {
+    onAdd("home-add-chore", function () {
+      openView("chores");
+      focusField("chore-text");
+    });
+    onAdd("home-add-todo", function () {
+      openView("todos");
+      focusField("todo-text");
+    });
+    onAdd("home-add-message", function () {
+      openView("messages");
+      focusField("msg-text");
+    });
+    onAdd("home-add-meal", function () {
+      const meals = document.getElementById("view-meals");
+      const willLoad = !!(meals && meals.hidden);
+      if (willLoad) MEALS.armFocus();
+      openView("meals");
+      MEALS.focusAdd();
+    });
     document.addEventListener("family-data", function () {
       if (shownIso && AUTH.getToken()) {
         paintEvents(shownIso).catch(function (err) {
-          setTodayError(err.message || "Could not load today's events.");
+          setListError("today-events-error", err.message || "Could not load today's events.");
         });
       }
     });
     document.addEventListener("family-events", function () {
       if (!shownIso || !AUTH.getToken()) return;
       paintEvents(shownIso).catch(function (err) {
-        setTodayError(err.message || "Could not load today's events.");
+        setListError("today-events-error", err.message || "Could not load today's events.");
       });
     });
     document.addEventListener("calendars-changed", function () {
       if (shownIso && AUTH.getToken()) {
         paintEvents(shownIso).catch(function (err) {
-          setTodayError(err.message || "Could not load today's events.");
+          setListError("today-events-error", err.message || "Could not load today's events.");
         });
       }
     });
     document.addEventListener("calendar-ready", function () {
       if (shownIso && AUTH.getToken()) {
         paintEvents(shownIso).catch(function (err) {
-          setTodayError(err.message || "Could not load today's events.");
+          setListError("today-events-error", err.message || "Could not load today's events.");
         });
       }
     });
@@ -154,9 +187,27 @@ const HOME = (function () {
       if (!AUTH.getToken()) return;
       shownIso = iso;
       refresh(iso).catch(function (err) {
-        setTodayError(err.message || "Could not refresh today.");
+        setListError("today-events-error", err.message || "Could not refresh today.");
+        setListError("tomorrow-events-error", err.message || "Could not refresh tomorrow.");
       });
     });
+  }
+
+  function openView(name) {
+    const button = document.querySelector('.nav-btn[data-view="' + name + '"]');
+    if (button) button.click();
+  }
+
+  function focusField(id) {
+    const input = document.getElementById(id);
+    if (!input) return;
+    input.focus();
+  }
+
+  function onAdd(id, open) {
+    const button = document.getElementById(id);
+    if (!button) return;
+    button.addEventListener("click", open);
   }
 
   return { bind: bind, start: start, stop: stop };

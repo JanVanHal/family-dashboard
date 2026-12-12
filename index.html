@@ -128,7 +128,7 @@
               <button type="button" class="drag-handle" aria-label="Drag Today"><span class="grip" aria-hidden="true"></span></button>
               <h2>Today</h2>
               <div class="section-actions">
-                <button type="button" id="home-add-event" class="btn primary">Add event</button>
+                <button type="button" id="home-add-event" class="icon-add" aria-label="Add event">+</button>
                 <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
               </div>
             </header>
@@ -136,6 +136,20 @@
               <p id="events-error" class="js-events-error error" hidden></p>
               <p id="today-events-error" class="error" hidden></p>
               <ul id="today-events" class="list"></ul>
+            </div>
+          </article>
+          <article class="card home-section" data-section="tomorrow">
+            <header class="section-head">
+              <button type="button" class="drag-handle" aria-label="Drag Tomorrow"><span class="grip" aria-hidden="true"></span></button>
+              <h2>Tomorrow</h2>
+              <div class="section-actions">
+                <button type="button" id="home-add-tomorrow" class="icon-add" aria-label="Add event">+</button>
+                <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+              </div>
+            </header>
+            <div class="section-body">
+              <p id="tomorrow-events-error" class="error" hidden></p>
+              <ul id="tomorrow-events" class="list"></ul>
             </div>
           </article>
           <article class="card home-section" data-section="weather">
@@ -152,7 +166,10 @@
             <header class="section-head">
               <button type="button" class="drag-handle" aria-label="Drag Open chores"><span class="grip" aria-hidden="true"></span></button>
               <h2>Open chores</h2>
-              <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+              <div class="section-actions">
+                <button type="button" id="home-add-chore" class="icon-add" aria-label="Add chore">+</button>
+                <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+              </div>
             </header>
             <div class="section-body">
               <ul id="home-chores" class="list"></ul>
@@ -162,7 +179,10 @@
             <header class="section-head">
               <button type="button" class="drag-handle" aria-label="Drag Open to-dos"><span class="grip" aria-hidden="true"></span></button>
               <h2>Open to-dos</h2>
-              <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+              <div class="section-actions">
+                <button type="button" id="home-add-todo" class="icon-add" aria-label="Add to-do">+</button>
+                <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+              </div>
             </header>
             <div class="section-body">
               <ul id="home-todos" class="list"></ul>
@@ -172,7 +192,10 @@
             <header class="section-head">
               <button type="button" class="drag-handle" aria-label="Drag Today's meals"><span class="grip" aria-hidden="true"></span></button>
               <h2>Today's meals</h2>
-              <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+              <div class="section-actions">
+                <button type="button" id="home-add-meal" class="icon-add" aria-label="Add meal">+</button>
+                <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+              </div>
             </header>
             <div class="section-body">
               <ul id="home-meals" class="list"></ul>
@@ -182,7 +205,10 @@
             <header class="section-head">
               <button type="button" class="drag-handle" aria-label="Drag Messages"><span class="grip" aria-hidden="true"></span></button>
               <h2>Messages</h2>
-              <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+              <div class="section-actions">
+                <button type="button" id="home-add-message" class="icon-add" aria-label="Add message">+</button>
+                <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+              </div>
             </header>
             <div class="section-body">
               <ul id="home-messages" class="list"></ul>

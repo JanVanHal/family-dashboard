@@ -20,6 +20,7 @@ const MEALS = (function () {
   let tail = Promise.resolve();
   let pendingDish = "";
   let placeTarget = null;
+  let focusAfter = false;
 
   function enqueue(fn) {
     const run = tail.then(function () { return fn(); }, function () { return fn(); });
@@ -141,9 +142,45 @@ const MEALS = (function () {
     });
   }
 
+  function focusTodayInput() {
+    const card = document.querySelector('#meal-grid .meal-day[data-day="' + todayKey() + '"]');
+    if (!card) return false;
+    const inputs = card.querySelectorAll("input");
+    let target = inputs[0] || null;
+    for (let i = 0; i < inputs.length; i += 1) {
+      if (!String(inputs[i].value || "").trim()) {
+        target = inputs[i];
+        break;
+      }
+    }
+    if (!target) return false;
+    target.focus();
+    target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return true;
+  }
+
+  function restoreMealFocus(grid, label, typed) {
+    if (label) {
+      const inputs = grid.querySelectorAll("input");
+      for (let i = 0; i < inputs.length; i += 1) {
+        if (inputs[i].getAttribute("aria-label") !== label) continue;
+        inputs[i].value = typed;
+        inputs[i].focus();
+        focusAfter = false;
+        return;
+      }
+    }
+    if (!focusAfter) return;
+    focusAfter = false;
+    focusTodayInput();
+  }
+
   function render() {
     const grid = document.getElementById("meal-grid");
     if (!grid) return;
+    const active = document.activeElement && grid.contains(document.activeElement) ? document.activeElement : null;
+    const label = active && active.tagName === "INPUT" ? active.getAttribute("aria-label") : "";
+    const typed = label ? active.value : "";
     placeTarget = null;
     const today = todayKey();
     grid.replaceChildren();
@@ -205,6 +242,7 @@ const MEALS = (function () {
     if (!loadError && !pendingDish) setStatus("");
     paintFavs();
     paintHome();
+    restoreMealFocus(grid, label, typed);
   }
 
   function copyItem(item) {
@@ -337,10 +375,22 @@ const MEALS = (function () {
       return fetchItems().then(render).catch(function (err) {
         loadError = (err && err.message) || "Could not load meals.";
         paintHome();
+        if (focusAfter) {
+          focusAfter = false;
+          focusTodayInput();
+        }
         if (err && err.code === 401) throw err;
         setStatus(loadError, true);
       });
     });
+  }
+
+  function armFocus() {
+    focusAfter = true;
+  }
+
+  function focusAdd() {
+    focusTodayInput();
   }
 
   function bind() {
@@ -359,6 +409,8 @@ const MEALS = (function () {
     bind: bind,
     load: load,
     paintHome: paintHome,
+    armFocus: armFocus,
+    focusAdd: focusAdd,
     showCached: showCached,
     applyRows: applyRows,
     failLoad: failLoad

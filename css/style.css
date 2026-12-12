@@ -152,6 +152,24 @@ html[data-theme="dark"] .btn.danger { color: #ffb4ac; border-color: #6a3834; }
 }
 .section-head h2 { flex: 1; min-width: 0; }
 .section-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.icon-add {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  font-size: 1.35rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+.icon-add:active { transform: translateY(1px); }
 .drag-handle {
   width: 44px;
   height: 44px;

@@ -1,7 +1,7 @@
 /* Home section order and collapsed state, saved on this browser only. */
 const LAYOUT = (function () {
   const KEY = "family-dashboard-home-layout";
-  const ORDER = ["clock-local", "clock-amsterdam", "events", "weather", "chores", "todos", "meals", "messages", "mail"];
+  const ORDER = ["clock-local", "clock-amsterdam", "events", "tomorrow", "weather", "chores", "todos", "meals", "messages", "mail"];
   const CLOCKS = ["clock-local", "clock-amsterdam"];
 
   let drag = null;
@@ -91,6 +91,13 @@ const LAYOUT = (function () {
     ORDER.forEach(function (id) {
       if (byId[id] && order.indexOf(id) === -1) order.push(id);
     });
+    if (byId.tomorrow && source.indexOf("tomorrow") === -1) {
+      const at = order.indexOf("tomorrow");
+      if (at !== -1) order.splice(at, 1);
+      const afterEvents = order.indexOf("events");
+      if (afterEvents === -1) order.push("tomorrow");
+      else order.splice(afterEvents + 1, 0, "tomorrow");
+    }
     order.forEach(function (id) { root.append(byId[id]); });
     const collapsed = saved && saved.collapsed && typeof saved.collapsed === "object" ? saved.collapsed : {};
     const oldClockHidden = !!collapsed.clock;
