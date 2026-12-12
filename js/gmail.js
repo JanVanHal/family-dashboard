@@ -95,7 +95,94 @@ const GMAIL = (function () {
     return "https://mail.google.com/mail/u/0/#inbox/" + encodeURIComponent(threadId);
   }
 
-  function messageRow(msg) {
+  function decodeBytes(data, charset) {
+    if (!data) return "";
+    const b64 = String(data).replace(/-/g, "+").replace(/_/g, "/");
+    const pad = b64.length % 4 === 0 ? "" : "====".slice(0, 4 - (b64.length % 4));
+    let bin = "";
+    try { bin = atob(b64 + pad); } catch (err) { return ""; }
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i) & 255;
+    const labels = [charset || "utf-8", "utf-8"];
+    for (let i = 0; i < labels.length; i += 1) {
+      try { return new TextDecoder(labels[i]).decode(bytes); } catch (err) { /* try the next label */ }
+    }
+    return "";
+  }
+
+  function partCharset(part) {
+    const headers = (part && part.headers) || [];
+    let raw = String((part && part.mimeType) || "");
+    for (let i = 0; i < headers.length; i += 1) {
+      if (String(headers[i].name || "").toLowerCase() === "content-type") raw += ";" + headers[i].value;
+    }
+    const match = /charset\s*=\s*"?([^";\s]+)/i.exec(raw);
+    return match ? match[1] : "utf-8";
+  }
+
+  function collectBodies(part, found) {
+    if (!part || (found.plain && found.html)) return;
+    const type = String(part.mimeType || "").toLowerCase().split(";")[0].trim();
+    const data = part.body && part.body.data;
+    if (data && type === "text/plain" && !found.plain) found.plain = decodeBytes(data, partCharset(part));
+    else if (data && type === "text/html" && !found.html) found.html = decodeBytes(data, partCharset(part));
+    const parts = part.parts || [];
+    for (let i = 0; i < parts.length; i += 1) collectBodies(parts[i], found);
+  }
+
+  function textFromNode(node) {
+    if (!node) return "";
+    if (node.nodeType === 3) return node.nodeValue || "";
+    if (node.nodeType !== 1) return "";
+    const name = node.nodeName;
+    if (name === "SCRIPT" || name === "STYLE" || name === "NOSCRIPT") return "";
+    if (name === "BR") return "\n";
+    let out = "";
+    for (let i = 0; i < node.childNodes.length; i += 1) out += textFromNode(node.childNodes[i]);
+    if (/^(P|DIV|LI|TR|H1|H2|H3|H4|H5|H6|BLOCKQUOTE|SECTION|ARTICLE|TABLE|UL|OL|PRE)$/.test(name) && out.charAt(out.length - 1) !== "\n") {
+      out += "\n";
+    }
+    return out;
+  }
+
+  function htmlToText(html) {
+    const raw = String(html || "");
+    if (!raw) return "";
+    try {
+      return textFromNode(new DOMParser().parseFromString(raw, "text/html").body);
+    } catch (err) {
+      return raw.replace(/<[^>]+>/g, " ");
+    }
+  }
+
+  function previewLines(text) {
+    const clean = String(text || "")
+      .replace(/\u00a0/g, " ")
+      .replace(/\r\n/g, "\n")
+      .replace(/\r/g, "\n")
+      .replace(/[\t\f\v]+/g, " ")
+      .trim();
+    const lines = [];
+    const parts = clean.split("\n");
+    for (let i = 0; i < parts.length && lines.length < 5; i += 1) {
+      const line = parts[i].trim();
+      if (!line) continue;
+      lines.push(line.slice(0, 500));
+    }
+    return lines.join("\n");
+  }
+
+  function messagePreview(msg) {
+    const found = { plain: "", html: "" };
+    collectBodies(msg.payload, found);
+    const plain = previewLines(found.plain);
+    if (plain) return plain;
+    const fromHtml = previewLines(htmlToText(found.html));
+    if (fromHtml) return fromHtml;
+    return previewLines(msg.snippet || "");
+  }
+
+  function messageRow(msg, withBody) {
     const li = document.createElement("li");
     const link = document.createElement("a");
     link.className = "mail-link";
@@ -110,6 +197,12 @@ const GMAIL = (function () {
     const when = whenLabel(msg.at);
     meta.textContent = msg.sender + (when ? " · " + when : "");
     link.append(title, meta);
+    if (withBody && msg.preview) {
+      const preview = document.createElement("div");
+      preview.className = "mail-preview";
+      preview.textContent = msg.preview;
+      link.append(preview);
+    }
     li.append(link);
     return li;
   }
@@ -144,12 +237,12 @@ const GMAIL = (function () {
 
   function paint() {
     if (window.MAILFILTERS) MAILFILTERS.paintChips();
-    fill("mail-list", visible().map(messageRow));
-    fill("home-mail", messages.slice(0, 4).map(messageRow));
+    fill("mail-list", visible().map(function (msg) { return messageRow(msg, true); }));
+    fill("home-mail", messages.slice(0, 4).map(function (msg) { return messageRow(msg, false); }));
   }
 
   function paintHome() {
-    fill("home-mail", messages.slice(0, 4).map(messageRow));
+    fill("home-mail", messages.slice(0, 4).map(function (msg) { return messageRow(msg, false); }));
   }
 
   async function gmailGet(path) {
@@ -185,7 +278,8 @@ const GMAIL = (function () {
       sender: senderName(header(msg, "From")),
       from: decodeRfc2047(header(msg, "From")),
       subject: subjectLine(header(msg, "Subject")),
-      at: msg.internalDate
+      at: msg.internalDate,
+      preview: messagePreview(msg)
     };
   }
 
@@ -197,13 +291,10 @@ const GMAIL = (function () {
     setStatus(had ? "Refreshing…" : "Loading inbox…");
     if (!had) paint();
     try {
-      const listed = await gmailGet("messages?maxResults=15&labelIds=INBOX");
+      const listed = await gmailGet("messages?maxResults=10&labelIds=INBOX");
       const ids = (listed.messages || []).map(function (item) { return item.id; });
       const detailed = await Promise.all(ids.map(function (id) {
-        return gmailGet(
-          "messages/" + encodeURIComponent(id) +
-          "?format=metadata&metadataHeaders=From&metadataHeaders=Subject"
-        );
+        return gmailGet("messages/" + encodeURIComponent(id) + "?format=full");
       }));
       messages = detailed.map(normalise);
       phase = "ready";

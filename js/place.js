@@ -120,7 +120,7 @@ const PLACE = (function () {
     if (clock) clock.textContent = zoneLabel();
     const label = zoneLabel();
     const notes = {
-      mail: "Latest 15 messages in this Google account's inbox. Read only. Each one opens in Gmail. Times are " + label + " time.",
+      mail: "Latest 10 messages in this Google account's inbox. Read only. Each one opens in Gmail. The first five lines are shown as plain text. Times are " + label + " time.",
       messages: "Short notes for the family. Newest first. Times are " + label + " time.",
       shift: "Times are " + label + " time.",
       event: label + " time. Leave the time empty for an all-day event."

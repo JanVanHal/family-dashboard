@@ -12,7 +12,8 @@ const SHEETS = (function () {
     messages: ["id", "author", "body", "at"],
     meals: ["id", "day", "slot", "text"],
     info: ["id", "label", "value"],
-    events: ["id", "title", "date", "time", "memberId", "colour"]
+    events: ["id", "title", "date", "time", "memberId", "colour"],
+    favourites: ["id", "list", "text"]
   };
 
   let token = "";

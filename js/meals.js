@@ -17,6 +17,8 @@ const MEALS = (function () {
   let items = [];
   let loadError = "";
   let tail = Promise.resolve();
+  let pendingDish = "";
+  let placeTarget = null;
 
   function enqueue(fn) {
     const run = tail.then(function () { return fn(); }, function () { return fn(); });
@@ -93,9 +95,55 @@ const MEALS = (function () {
     });
   }
 
+  function paintFavs() {
+    FAVOURITES.paintChips("meal-favs", "meals", function (text) {
+      if (pendingDish && pendingDish.toLowerCase() === String(text).toLowerCase()) {
+        pendingDish = "";
+        paintFavs();
+        setStatus("");
+        return;
+      }
+      const dish = String(text || "").trim().slice(0, 80);
+      const target = placeTarget;
+      if (target && target.input && target.input.isConnected) {
+        pendingDish = "";
+        target.input.value = dish;
+        FAVOURITES.paintStar(target.star, "meals", dish);
+        paintFavs();
+        setStatus("");
+        enqueue(function () { return saveCell(target.day, target.slot, dish); }).catch(fail);
+        return;
+      }
+      pendingDish = dish;
+      paintFavs();
+      setStatus("Tap a day's meal to place " + dish + ".");
+    }, pendingDish);
+  }
+
+  function planText() {
+    const lines = ["Meal plan"];
+    DAYS.forEach(function (day) {
+      lines.push(day.label);
+      SLOTS.forEach(function (slot) {
+        const found = cell(day.key, slot.key);
+        lines.push(slot.label + ": " + (found && found.text ? found.text : ""));
+      });
+    });
+    return lines.join("\n");
+  }
+
+  function copyList() {
+    return FAVOURITES.copy(planText()).then(function () {
+      setStatus("Copied");
+    }).catch(function () {
+      setStatus("Could not copy.", true);
+    });
+  }
+
   function render() {
     const grid = document.getElementById("meal-grid");
     if (!grid) return;
+    placeTarget = null;
     const today = todayKey();
     grid.replaceChildren();
     DAYS.forEach(function (day) {
@@ -106,8 +154,9 @@ const MEALS = (function () {
       title.textContent = day.label + (day.key === today ? " · today" : "");
       card.append(title);
       SLOTS.forEach(function (slot) {
-        const label = document.createElement("label");
-        label.append(document.createTextNode(slot.label));
+        const name = document.createElement("span");
+        name.className = "meal-slot-name";
+        name.textContent = slot.label;
         const input = document.createElement("input");
         input.type = "text";
         input.maxLength = 80;
@@ -115,11 +164,29 @@ const MEALS = (function () {
         input.setAttribute("aria-label", day.label + " " + slot.label);
         const existing = cell(day.key, slot.key);
         input.value = existing ? existing.text : "";
+        const star = FAVOURITES.starButton("meals", function () { return input.value; }, function (err) {
+          if (err) fail(err);
+          else paintFavs();
+        });
         input.addEventListener("keydown", function (event) {
           if (event.key === "Enter") {
             event.preventDefault();
             input.blur();
           }
+        });
+        input.addEventListener("input", function () {
+          FAVOURITES.paintStar(star, "meals", input.value);
+        });
+        input.addEventListener("focus", function () {
+          placeTarget = { day: day.key, slot: slot.key, input: input, star: star };
+          if (!pendingDish) return;
+          const dish = pendingDish;
+          pendingDish = "";
+          input.value = dish;
+          FAVOURITES.paintStar(star, "meals", dish);
+          paintFavs();
+          setStatus("");
+          enqueue(function () { return saveCell(day.key, slot.key, dish); }).catch(fail);
         });
         input.addEventListener("blur", function () {
           const value = input.value;
@@ -127,16 +194,20 @@ const MEALS = (function () {
             fail(err);
           });
         });
-        label.append(input);
-        card.append(label);
+        const row = document.createElement("div");
+        row.className = "meal-slot";
+        row.append(input, star);
+        card.append(name, row);
       });
       grid.append(card);
     });
-    if (!loadError) setStatus("");
+    if (!loadError && !pendingDish) setStatus("");
+    paintFavs();
     paintHome();
   }
 
   async function fetchItems() {
+    await FAVOURITES.load();
     const rows = await SHEETS.read("meals");
     items = rows.map(function (row) {
       return {
@@ -182,6 +253,8 @@ const MEALS = (function () {
   }
 
   function bind() {
+    const copy = document.getElementById("meal-copy");
+    if (copy) copy.addEventListener("click", function () { copyList(); });
     document.addEventListener("place-changed", function (event) {
       if (event.detail && !event.detail.clock) return;
       const grid = document.getElementById("meal-grid");

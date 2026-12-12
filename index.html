@@ -230,7 +230,7 @@
           <h2 class="toolbar-title">Inbox</h2>
           <button type="button" id="mail-refresh" class="btn">Refresh</button>
         </div>
-        <p id="mail-zone-note" class="muted" data-zone-note="mail">Latest 15 messages in this Google account's inbox. Read only. Each one opens in Gmail. Times are Bangkok time.</p>
+        <p id="mail-zone-note" class="muted" data-zone-note="mail">Latest 10 messages in this Google account's inbox. Read only. Each one opens in Gmail. The first five lines are shown as plain text. Times are Bangkok time.</p>
         <div id="mail-chips" class="chips" role="group" aria-label="Mail filters"></div>
         <ul id="mail-list" class="list"></ul>
         <p id="mail-status" class="muted"></p>
@@ -239,13 +239,16 @@
       <section id="view-shopping" class="view" hidden>
         <div class="toolbar">
           <h2 class="toolbar-title">Shopping</h2>
+          <button type="button" id="shop-copy" class="btn">Copy list</button>
         </div>
-        <p class="muted">Shared list. Assign someone and tick an item when it is done.</p>
+        <p class="muted">Shared list. Assign someone and tick an item when it is done. Star an item to keep it as a favourite.</p>
         <form id="shop-form" class="composer">
           <input id="shop-text" type="text" maxlength="140" placeholder="Add an item" autocomplete="off" required>
           <select id="shop-person" aria-label="Person"></select>
           <button type="submit" class="btn primary">Add</button>
         </form>
+        <p class="fav-label">Favourites</p>
+        <div id="shop-favs" class="chips" role="group" aria-label="Shopping favourites"></div>
         <ul id="shop-list" class="list"></ul>
         <p id="shop-status" class="muted"></p>
       </section>
@@ -253,13 +256,16 @@
       <section id="view-chores" class="view" hidden>
         <div class="toolbar">
           <h2 class="toolbar-title">Chores</h2>
+          <button type="button" id="chore-copy" class="btn">Copy list</button>
         </div>
-        <p class="muted">Shared chores. Assign someone and tick the box when it is done.</p>
+        <p class="muted">Shared chores. Assign someone and tick the box when it is done. Star a chore to keep it as a favourite.</p>
         <form id="chore-form" class="composer">
           <input id="chore-text" type="text" maxlength="140" placeholder="Add a chore" autocomplete="off" required>
           <select id="chore-person" aria-label="Person"></select>
           <button type="submit" class="btn primary">Add</button>
         </form>
+        <p class="fav-label">Favourites</p>
+        <div id="chore-favs" class="chips" role="group" aria-label="Chore favourites"></div>
         <ul id="chore-list" class="list"></ul>
         <p id="chore-status" class="muted"></p>
       </section>
@@ -267,13 +273,16 @@
       <section id="view-todos" class="view" hidden>
         <div class="toolbar">
           <h2 class="toolbar-title">To-dos</h2>
+          <button type="button" id="todo-copy" class="btn">Copy list</button>
         </div>
-        <p class="muted">Shared to-dos. Assign someone and tick the box when it is done.</p>
+        <p class="muted">Shared to-dos. Assign someone and tick the box when it is done. Star a to-do to keep it as a favourite.</p>
         <form id="todo-form" class="composer">
           <input id="todo-text" type="text" maxlength="140" placeholder="Add a to-do" autocomplete="off" required>
           <select id="todo-person" aria-label="Person"></select>
           <button type="submit" class="btn primary">Add</button>
         </form>
+        <p class="fav-label">Favourites</p>
+        <div id="todo-favs" class="chips" role="group" aria-label="To-do favourites"></div>
         <ul id="todo-list" class="list"></ul>
         <p id="todo-status" class="muted"></p>
       </section>
@@ -294,8 +303,11 @@
       <section id="view-meals" class="view" hidden>
         <div class="toolbar">
           <h2 class="toolbar-title">Meals</h2>
+          <button type="button" id="meal-copy" class="btn">Copy list</button>
         </div>
-        <p class="muted">Monday to Sunday, breakfast, lunch, and dinner. This plan repeats every week.</p>
+        <p class="muted">Monday to Sunday, breakfast, lunch, and dinner. This plan repeats every week. Star a dish, then tap that favourite into a day.</p>
+        <p class="fav-label">Favourites</p>
+        <div id="meal-favs" class="chips" role="group" aria-label="Meal favourites"></div>
         <div id="meal-grid" class="meal-grid"></div>
         <p id="meal-status" class="muted"></p>
       </section>
@@ -468,6 +480,7 @@
   <script src="js/place.js"></script>
   <script src="js/time.js"></script>
   <script src="js/sheets.js"></script>
+  <script src="js/favourites.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/members.js"></script>
   <script src="js/schedules.js"></script>

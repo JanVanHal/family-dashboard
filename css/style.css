@@ -393,7 +393,7 @@ input[type="color"] { width: 72px; height: var(--tap); border: 0; background: tr
 .composer select { flex: 0 1 200px; }
 .composer .btn { flex: 0 0 auto; }
 
-.list li.task-row { align-items: center; }
+.list li.task-row { align-items: center; flex-wrap: wrap; }
 .task-row select { flex: 1 1 140px; max-width: 220px; }
 .task-row .btn { flex: 0 0 auto; }
 .task-check {
@@ -473,3 +473,30 @@ input[type="color"] { width: 72px; height: var(--tap); border: 0; background: tr
 .setup-form { display: grid; gap: 12px; }
 .setup-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 #google-setup-status { display: grid; gap: 4px; margin: 8px 0 12px; }
+
+.fav-label { font-weight: 700; }
+.star-btn {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: transparent;
+  cursor: pointer;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0;
+}
+.star-btn.is-on { color: var(--accent); }
+.star-btn:disabled { opacity: 0.4; cursor: default; }
+.mail-preview {
+  white-space: pre-wrap;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 450;
+  overflow-wrap: anywhere;
+}
+.meal-slot { display: flex; gap: 6px; align-items: center; }
+.meal-slot input[type="text"] { flex: 1; min-width: 0; }
+.meal-slot-name { font-weight: 650; }

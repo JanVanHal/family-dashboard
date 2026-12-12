@@ -176,6 +176,11 @@ const CHORES = (function () {
         title.className = "item-title grow";
         title.textContent = item.text;
 
+        const star = FAVOURITES.starButton("chores", item.text, function (err) {
+          render();
+          if (err) fail(err);
+        });
+
         const who = document.createElement("select");
         who.setAttribute("aria-label", "Assign " + item.text);
         fillPeople(who, item.memberId);
@@ -198,10 +203,15 @@ const CHORES = (function () {
           });
         });
 
-        li.append(box, title, who, remove);
+        li.append(box, title, star, who, remove);
         list.append(li);
       });
     }
+    FAVOURITES.paintChips("chore-favs", "chores", function (text) {
+      const person = document.getElementById(PERSON);
+      const memberId = person ? person.value : "";
+      enqueue(function () { return addItem(text, memberId); }).catch(fail);
+    });
     if (!loadError) setStatus(items.length ? summary() : EMPTY);
     paintHome();
   }
@@ -245,7 +255,19 @@ const CHORES = (function () {
     await reload();
   }
 
+  function copyList() {
+    const lines = sorted().filter(function (item) { return !item.done; }).map(function (item) {
+      return item.text;
+    });
+    return FAVOURITES.copy(["Chores"].concat(lines).join("\n")).then(function () {
+      setStatus("Copied");
+    }).catch(function () {
+      setStatus("Could not copy.", true);
+    });
+  }
+
   async function reload() {
+    await FAVOURITES.load();
     const rows = await SHEETS.read(TAB);
     items = rows.map(mapRow).filter(function (item) { return item.id && item.text; });
     loadError = "";
@@ -285,6 +307,8 @@ const CHORES = (function () {
     person.addEventListener("change", function (event) {
       personChoice = event.target.value;
     });
+    const copy = document.getElementById("chore-copy");
+    if (copy) copy.addEventListener("click", function () { copyList(); });
     document.addEventListener("family-data", function () {
       render();
     });
