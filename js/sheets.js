@@ -1,10 +1,17 @@
-/* One Google Sheet. One tab per feature. Creates missing tabs and headers. */
+/* One Google Sheet. One tab per feature. Creates missing tabs and headers.
+   members and schedules keep their original columns. */
 const SHEETS = (function () {
   const MEMBERS = ["id", "name", "email", "colour", "brussels"];
   const SCHEDULES = ["id", "memberId", "date", "start", "end", "repeat"];
   const TABS = {
     members: MEMBERS,
-    schedules: SCHEDULES
+    schedules: SCHEDULES,
+    shopping: ["id", "text", "memberId", "done"],
+    chores: ["id", "text", "memberId", "done"],
+    todos: ["id", "text", "memberId", "done"],
+    messages: ["id", "author", "body", "at"],
+    meals: ["id", "day", "slot", "text"],
+    info: ["id", "label", "value"]
   };
 
   let token = "";
@@ -84,8 +91,19 @@ const SHEETS = (function () {
     });
     const names = Object.keys(TABS);
     for (let i = 0; i < names.length; i += 1) {
-      await ensureTab(names[i], existing);
-      await ensureHeader(names[i], TABS[names[i]]);
+      const name = names[i];
+      const required = name === "members" || name === "schedules";
+      try {
+        await ensureTab(name, existing);
+        existing[name] = true;
+      } catch (err) {
+        if (err.code === 401 || required) throw err;
+      }
+      try {
+        await ensureHeader(name, TABS[name]);
+      } catch (err) {
+        if (err.code === 401 || required) throw err;
+      }
     }
   }
 

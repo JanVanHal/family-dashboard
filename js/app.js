@@ -1,11 +1,16 @@
 /* Wires panels, theme, setup, and sign-in. New panels: add a nav button, a section, and a js file. */
 (function () {
   const THEME_KEY = "family-dashboard-theme";
+  const VIEWS = [
+    "view-setup", "view-signin", "view-home", "view-calendar", "view-schedules", "view-members",
+    "view-mail", "view-shopping", "view-chores", "view-todos", "view-messages", "view-meals", "view-info"
+  ];
   let view = "home";
 
   function showOnly(id) {
-    ["view-setup", "view-signin", "view-home", "view-calendar", "view-schedules", "view-members"].forEach(function (name) {
-      document.getElementById(name).hidden = name !== id;
+    VIEWS.forEach(function (name) {
+      const el = document.getElementById(name);
+      if (el) el.hidden = name !== id;
     });
   }
 
@@ -79,7 +84,7 @@
 
   function noteError(err) {
     const text = friendlySheet(err);
-    ["member-status", "sch-status", "cal-status"].forEach(function (id) {
+    ["member-status", "sch-status", "cal-status", "mail-status", "shop-status", "chore-status", "todo-status", "msg-status", "meal-status", "info-status"].forEach(function (id) {
       const el = document.getElementById(id);
       if (!el) return;
       el.textContent = text;
@@ -115,6 +120,18 @@
       }
       noteError(err);
     }
+    const panels = [SHOPPING, CHORES, TODOS, MESSAGES, MEALS, INFO, GMAIL];
+    for (let i = 0; i < panels.length; i += 1) {
+      try {
+        await panels[i].load();
+      } catch (err) {
+        if (err.code === 401) {
+          document.dispatchEvent(new CustomEvent("auth-expired"));
+          return;
+        }
+        noteError(err);
+      }
+    }
     if (view === "calendar") {
       CALENDAR.refresh().catch(function (err) {
         if (err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
@@ -135,17 +152,42 @@
 
   function boot() {
     initTheme();
+    WEATHER.start();
     MEMBERS.bind();
     SCHEDULES.bind();
     CALENDAR.bind();
+    GMAIL.bind();
+    SHOPPING.bind();
+    CHORES.bind();
+    TODOS.bind();
+    MESSAGES.bind();
+    MEALS.bind();
+    INFO.bind();
     HOME.bind();
     document.querySelectorAll(".nav-btn").forEach(function (button) {
       button.addEventListener("click", function () {
-        view = button.getAttribute("data-view");
+        const next = button.getAttribute("data-view");
+        const changed = next !== view;
+        view = next;
         markNav(view);
         showOnly("view-" + view);
         if (view === "calendar") {
           CALENDAR.refresh().catch(function (err) {
+            if (err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
+            else noteError(err);
+          });
+        }
+        const openers = {
+          mail: GMAIL,
+          shopping: SHOPPING,
+          chores: CHORES,
+          todos: TODOS,
+          messages: MESSAGES,
+          meals: MEALS,
+          info: INFO
+        };
+        if (changed && openers[view]) {
+          openers[view].load().catch(function (err) {
             if (err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
             else noteError(err);
           });
@@ -164,6 +206,7 @@
       view = "home";
       markNav(view);
       CALENDAR.reset();
+      GMAIL.clear();
       HOME.stop();
       AUTH.signOut();
     });
@@ -171,6 +214,7 @@
       view = "home";
       markNav(view);
       CALENDAR.reset();
+      GMAIL.clear();
       HOME.stop();
       AUTH.signOut();
       const error = document.getElementById("auth-error");

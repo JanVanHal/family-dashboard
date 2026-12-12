@@ -74,8 +74,17 @@ const HOME = (function () {
     return clock.iso;
   }
 
+  function paintSummaries() {
+    CHORES.paintHome();
+    TODOS.paintHome();
+    MEALS.paintHome();
+    MESSAGES.paintHome();
+    GMAIL.paintHome();
+  }
+
   async function refresh(iso) {
     paintShifts(iso);
+    paintSummaries();
     await paintEvents(iso);
   }
 

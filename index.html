@@ -29,11 +29,19 @@
       <button type="button" class="nav-btn" data-view="calendar">Calendar</button>
       <button type="button" class="nav-btn" data-view="schedules">Work</button>
       <button type="button" class="nav-btn" data-view="members">Family</button>
+      <button type="button" class="nav-btn" data-view="mail">Mail</button>
+      <button type="button" class="nav-btn" data-view="shopping" title="Shopping list">Shop</button>
+      <button type="button" class="nav-btn" data-view="chores">Chores</button>
+      <button type="button" class="nav-btn" data-view="todos">To-dos</button>
+      <button type="button" class="nav-btn" data-view="messages" title="Message board">Board</button>
+      <button type="button" class="nav-btn" data-view="meals">Meals</button>
+      <button type="button" class="nav-btn" data-view="info">Info</button>
     </nav>
 
     <main id="main">
       <section id="view-setup" class="view" hidden>
         <article class="card setup-card">
+          <div id="weather-setup" class="weather-slot weather-inline">Loading weather for Chiang Rai…</div>
           <h2>Almost ready</h2>
           <p id="setup-message">This dashboard needs a quick setup before anyone can sign in.</p>
           <ol id="setup-steps"></ol>
@@ -43,8 +51,9 @@
 
       <section id="view-signin" class="view" hidden>
         <article class="card setup-card">
+          <div id="weather-signin" class="weather-slot weather-inline">Loading weather for Chiang Rai…</div>
           <h2>Welcome home</h2>
-          <p>Sign in with your own Google account. The dashboard reads your calendars and the shared family sheet.</p>
+          <p>Sign in with your own Google account. The dashboard reads your calendars, the latest mail in your inbox, and the shared family sheet.</p>
           <button type="button" id="sign-in" class="btn primary">Sign in with Google</button>
           <p id="auth-error" class="error" hidden></p>
         </article>
@@ -64,6 +73,29 @@
           <article class="card">
             <h2>Who works today</h2>
             <ul id="today-shifts" class="list"></ul>
+          </article>
+        </div>
+        <div class="home-more">
+          <article id="home-weather" class="card weather-slot">Loading weather for Chiang Rai…</article>
+          <article class="card">
+            <h2>Open chores</h2>
+            <ul id="home-chores" class="list"></ul>
+          </article>
+          <article class="card">
+            <h2>Open to-dos</h2>
+            <ul id="home-todos" class="list"></ul>
+          </article>
+          <article class="card">
+            <h2>Today's meals</h2>
+            <ul id="home-meals" class="list"></ul>
+          </article>
+          <article class="card">
+            <h2>Messages</h2>
+            <ul id="home-messages" class="list"></ul>
+          </article>
+          <article class="card">
+            <h2>Mail</h2>
+            <ul id="home-mail" class="list"></ul>
           </article>
         </div>
       </section>
@@ -106,6 +138,95 @@
         </div>
         <ul id="member-list" class="member-list"></ul>
         <p id="member-status" class="muted"></p>
+      </section>
+
+      <section id="view-mail" class="view" hidden>
+        <div class="toolbar">
+          <h2 class="toolbar-title">Inbox</h2>
+          <button type="button" id="mail-refresh" class="btn">Refresh</button>
+        </div>
+        <p class="muted">Latest 15 messages in this Google account's inbox. Read only. Each one opens in Gmail. Times are Bangkok time.</p>
+        <ul id="mail-list" class="list"></ul>
+        <p id="mail-status" class="muted"></p>
+      </section>
+
+      <section id="view-shopping" class="view" hidden>
+        <div class="toolbar">
+          <h2 class="toolbar-title">Shopping</h2>
+        </div>
+        <p class="muted">Shared list. Assign someone and tick an item when it is done.</p>
+        <form id="shop-form" class="composer">
+          <input id="shop-text" type="text" maxlength="140" placeholder="Add an item" autocomplete="off" required>
+          <select id="shop-person" aria-label="Person"></select>
+          <button type="submit" class="btn primary">Add</button>
+        </form>
+        <ul id="shop-list" class="list"></ul>
+        <p id="shop-status" class="muted"></p>
+      </section>
+
+      <section id="view-chores" class="view" hidden>
+        <div class="toolbar">
+          <h2 class="toolbar-title">Chores</h2>
+        </div>
+        <p class="muted">Shared chores. Assign someone and tick the box when it is done.</p>
+        <form id="chore-form" class="composer">
+          <input id="chore-text" type="text" maxlength="140" placeholder="Add a chore" autocomplete="off" required>
+          <select id="chore-person" aria-label="Person"></select>
+          <button type="submit" class="btn primary">Add</button>
+        </form>
+        <ul id="chore-list" class="list"></ul>
+        <p id="chore-status" class="muted"></p>
+      </section>
+
+      <section id="view-todos" class="view" hidden>
+        <div class="toolbar">
+          <h2 class="toolbar-title">To-dos</h2>
+        </div>
+        <p class="muted">Shared to-dos. Assign someone and tick the box when it is done.</p>
+        <form id="todo-form" class="composer">
+          <input id="todo-text" type="text" maxlength="140" placeholder="Add a to-do" autocomplete="off" required>
+          <select id="todo-person" aria-label="Person"></select>
+          <button type="submit" class="btn primary">Add</button>
+        </form>
+        <ul id="todo-list" class="list"></ul>
+        <p id="todo-status" class="muted"></p>
+      </section>
+
+      <section id="view-messages" class="view" hidden>
+        <div class="toolbar">
+          <h2 class="toolbar-title">Message board</h2>
+        </div>
+        <p class="muted">Short notes for the family. Newest first. Times are Bangkok time.</p>
+        <form id="msg-form" class="composer">
+          <input id="msg-text" type="text" maxlength="280" placeholder="Write a short note" autocomplete="off" required>
+          <button type="submit" class="btn primary">Post</button>
+        </form>
+        <ul id="msg-list" class="list"></ul>
+        <p id="msg-status" class="muted"></p>
+      </section>
+
+      <section id="view-meals" class="view" hidden>
+        <div class="toolbar">
+          <h2 class="toolbar-title">Meals</h2>
+        </div>
+        <p class="muted">Monday to Sunday, breakfast, lunch, and dinner. This plan repeats every week.</p>
+        <div id="meal-grid" class="meal-grid"></div>
+        <p id="meal-status" class="muted"></p>
+      </section>
+
+      <section id="view-info" class="view" hidden>
+        <div class="toolbar">
+          <h2 class="toolbar-title">Important info</h2>
+        </div>
+        <p class="muted">Shared notes such as wifi, a doctor, or an emergency number. Anyone who can edit the family sheet can read them.</p>
+        <form id="info-form" class="composer">
+          <input id="info-label" type="text" maxlength="40" placeholder="Label" autocomplete="off" required>
+          <input id="info-value" type="text" maxlength="200" placeholder="Details" autocomplete="off" required>
+          <button type="submit" id="info-save" class="btn primary">Add</button>
+          <button type="button" id="info-cancel" class="btn ghost" hidden>Cancel</button>
+        </form>
+        <ul id="info-list" class="list"></ul>
+        <p id="info-status" class="muted"></p>
       </section>
     </main>
 
@@ -169,6 +290,14 @@
   <script src="js/members.js"></script>
   <script src="js/schedules.js"></script>
   <script src="js/calendar.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/gmail.js"></script>
+  <script src="js/shopping.js"></script>
+  <script src="js/chores.js"></script>
+  <script src="js/todos.js"></script>
+  <script src="js/messages.js"></script>
+  <script src="js/meals.js"></script>
+  <script src="js/info.js"></script>
   <script src="js/home.js"></script>
   <script src="js/app.js"></script>
 </body>
