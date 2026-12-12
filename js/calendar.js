@@ -196,7 +196,7 @@ const CALENDAR = (function () {
         pill.style.color = ink(colour);
         const member = event.family ? MEMBERS.byId(event.memberId) : null;
         const detail = event.family
-          ? [event.time, member ? member.name : ""].filter(Boolean).join(" · ")
+          ? [event.time, member ? MEMBERS.named(member) : ""].filter(Boolean).join(" · ")
           : event.time;
         if (detail) {
           const when = document.createElement("small");
@@ -300,6 +300,13 @@ const CALENDAR = (function () {
     });
     document.addEventListener("family-events", remixFamily);
     document.addEventListener("calendars-changed", refreshIfOpen);
+    document.addEventListener("place-changed", function (event) {
+      if (event.detail && !event.detail.clock) return;
+      dayCache = null;
+      listEpoch += 1;
+      render();
+      refreshIfOpen();
+    });
   }
 
   return {

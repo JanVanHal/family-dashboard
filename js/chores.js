@@ -54,7 +54,7 @@ const CHORES = (function () {
   function personName(memberId) {
     if (!memberId) return "Anyone";
     const member = MEMBERS.byId(memberId);
-    return member ? member.name : "Former member";
+    return member ? MEMBERS.named(member) : "Former member";
   }
 
   function defaultPerson() {
@@ -74,7 +74,7 @@ const CHORES = (function () {
     MEMBERS.list().forEach(function (member) {
       const option = document.createElement("option");
       option.value = member.id;
-      option.textContent = member.name;
+      option.textContent = MEMBERS.named(member);
       select.append(option);
     });
     if (chosen && !MEMBERS.byId(chosen)) {

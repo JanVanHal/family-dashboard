@@ -41,6 +41,15 @@
     });
   }
 
+  function paintWho() {
+    const profile = AUTH.getProfile();
+    const who = document.getElementById("who");
+    if (!profile || !who) return;
+    const member = MEMBERS.byEmail(profile.email);
+    const person = member ? MEMBERS.named(member) : (profile.name && profile.name !== profile.email ? profile.name : "");
+    who.textContent = person ? person + " · " + profile.email : profile.email;
+  }
+
   function friendlySheet(err) {
     const message = (err && err.message) || "Could not open the family sheet.";
     if (/permission|forbidden|not found|404|403/i.test(message)) {
@@ -174,7 +183,7 @@
     const profile = AUTH.getProfile();
     const who = document.getElementById("who");
     who.hidden = false;
-    who.textContent = profile.name && profile.name !== profile.email ? profile.name + " · " + profile.email : profile.email;
+    paintWho();
     document.getElementById("sign-out").hidden = false;
     document.getElementById("nav").hidden = false;
     document.getElementById("auth-error").hidden = true;
@@ -183,6 +192,7 @@
     showOnly("view-" + view);
     if (view === "settings") {
       SETTINGS.paintCard();
+      PLACE.paintForm();
       CALPREFS.paint();
       MAILFILTERS.paintSettings();
     }
@@ -246,6 +256,7 @@
     INFO.bind();
     HOME.bind();
     SETTINGS.bind();
+    PLACE.bind();
     SETTINGS.subscribe(onSettings);
     document.querySelectorAll(".nav-btn").forEach(function (button) {
       button.addEventListener("click", function () {
@@ -256,6 +267,7 @@
         showOnly("view-" + view);
         if (view === "settings") {
           SETTINGS.paintCard();
+          PLACE.paintForm();
           CALPREFS.paint();
           MAILFILTERS.paintSettings();
         }
@@ -313,6 +325,7 @@
       error.hidden = false;
       error.textContent = "Google sign-in expired. Sign in again.";
     });
+    document.addEventListener("family-data", paintWho);
     AUTH.subscribe(paint);
     if (AUTH.missingConfig().length) {
       setupScreen();

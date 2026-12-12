@@ -1,7 +1,7 @@
 /* One Google Sheet. One tab per feature. Creates missing tabs and headers.
-   members and schedules keep their original columns. */
+   members and schedules keep their original columns. emoji is an extra members column. */
 const SHEETS = (function () {
-  const MEMBERS = ["id", "name", "email", "colour", "brussels"];
+  const MEMBERS = ["id", "name", "email", "colour", "brussels", "emoji"];
   const SCHEDULES = ["id", "memberId", "date", "start", "end", "repeat"];
   const TABS = {
     members: MEMBERS,
@@ -73,11 +73,33 @@ const SHEETS = (function () {
     });
   }
 
+  function columnName(index) {
+    let n = index + 1;
+    let name = "";
+    while (n > 0) {
+      const rem = (n - 1) % 26;
+      name = String.fromCharCode(65 + rem) + name;
+      n = Math.floor((n - 1) / 26);
+    }
+    return name;
+  }
+
   async function ensureHeader(title, headers) {
     const data = await request("/values/" + encodeURIComponent(title + "!A1:Z1"));
     const row = (data.values && data.values[0]) || [];
     const ok = headers.every(function (name, i) { return row[i] === name; });
     if (ok) return;
+    const prefix = row.length > 0 && row.length < headers.length && row.every(function (name, i) {
+      return name === headers[i];
+    });
+    if (prefix) {
+      const start = columnName(row.length);
+      await request("/values/" + encodeURIComponent(title + "!" + start + "1") + "?valueInputOption=RAW", {
+        method: "PUT",
+        body: { values: [headers.slice(row.length)] }
+      });
+      return;
+    }
     await request("/values/" + encodeURIComponent(title + "!A1") + "?valueInputOption=RAW", {
       method: "PUT",
       body: { values: [headers] }
@@ -134,7 +156,8 @@ const SHEETS = (function () {
       item.name,
       item.email,
       item.colour,
-      item.brussels === true || item.brussels === "yes" ? "yes" : "no"
+      item.brussels === true || item.brussels === "yes" ? "yes" : "no",
+      item.emoji || ""
     ];
   }
 

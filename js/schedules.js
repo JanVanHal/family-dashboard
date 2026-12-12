@@ -54,7 +54,7 @@ const SCHEDULES = (function () {
     MEMBERS.list().forEach(function (member) {
       const option = document.createElement("option");
       option.value = member.id;
-      option.textContent = member.name;
+      option.textContent = MEMBERS.named(member);
       select.append(option);
     });
     if (selectedId && !MEMBERS.byId(selectedId)) {
@@ -166,7 +166,7 @@ const SCHEDULES = (function () {
       swatch.className = "swatch";
       swatch.style.background = member.colour || "#8a817a";
       const text = document.createElement("span");
-      text.textContent = member.name;
+      text.textContent = member.orphan ? member.name : MEMBERS.named(member);
       name.append(swatch, text);
       row.append(name);
 
@@ -233,13 +233,13 @@ const SCHEDULES = (function () {
     }
     closeDialog();
     await load();
-    setStatus("Shift saved. Times are Bangkok time.");
+    setStatus("Shift saved. Times are " + TIME.zoneLabel() + " time.");
   }
 
   async function removeEditing() {
     if (!editing) return;
     const member = MEMBERS.byId(editing.memberId);
-    const who = member ? member.name : "this shift";
+    const who = member ? MEMBERS.named(member) : "this shift";
     const extra = editing.repeat ? " This removes the weekly repeat too." : "";
     if (!window.confirm("Delete the shift for " + who + "?" + extra)) return;
     setStatus("Deleting…");
@@ -267,6 +267,10 @@ const SCHEDULES = (function () {
       save(event).catch(function (err) { setStatus(err.message, true); });
     });
     document.addEventListener("family-data", function () {
+      if (AUTH.getToken()) render();
+    });
+    document.addEventListener("place-changed", function (event) {
+      if (event.detail && !event.detail.clock) return;
       if (AUTH.getToken()) render();
     });
   }

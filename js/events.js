@@ -48,7 +48,7 @@ const EVENTS = (function () {
       family: true,
       familyId: item.id,
       memberId: item.memberId,
-      memberName: member ? member.name : ""
+      memberName: member ? MEMBERS.named(member) : ""
     };
   }
 
@@ -70,7 +70,7 @@ const EVENTS = (function () {
     MEMBERS.list().forEach(function (member) {
       const option = document.createElement("option");
       option.value = member.id;
-      option.textContent = member.name;
+      option.textContent = MEMBERS.named(member);
       select.append(option);
     });
     if (current && MEMBERS.byId(current)) select.value = current;

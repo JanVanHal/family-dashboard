@@ -1,7 +1,25 @@
-/* Bangkok wall clock, Monday weeks, and Brussels labels for shifts. */
+/* Household wall clock, Monday weeks, and Brussels labels for shifts.
+   The household timezone comes from Settings. Default is Asia/Bangkok. */
 const TIME = (function () {
-  const BANGKOK = "Asia/Bangkok";
   const BRUSSELS = "Europe/Brussels";
+
+  function zone() {
+    try {
+      if (typeof PLACE !== "undefined" && PLACE.timezone) {
+        const value = PLACE.timezone();
+        if (value) return value;
+      }
+    } catch (err) {
+      /* keep the default */
+    }
+    return "Asia/Bangkok";
+  }
+
+  function zoneLabel() {
+    if (typeof PLACE !== "undefined" && PLACE.zoneLabel) return PLACE.zoneLabel();
+    const bits = zone().split("/");
+    return (bits[bits.length - 1] || zone()).replace(/_/g, " ");
+  }
   const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
   function parts(date, timeZone) {
@@ -59,7 +77,7 @@ const TIME = (function () {
   }
 
   function todayIso(now) {
-    return isoFromParts(parts(now || new Date(), BANGKOK));
+    return isoFromParts(parts(now || new Date(), zone()));
   }
 
   function addDays(iso, n) {
@@ -107,9 +125,10 @@ const TIME = (function () {
   }
 
   function clock(now) {
-    const p = parts(now || new Date(), BANGKOK);
+    const here = zone();
+    const p = parts(now || new Date(), here);
     const long = new Intl.DateTimeFormat("en-GB", {
-      timeZone: BANGKOK,
+      timeZone: here,
       weekday: "long",
       day: "numeric",
       month: "long",
@@ -165,13 +184,14 @@ const TIME = (function () {
   }
 
   function brusselsLabel(iso, hm) {
-    const instant = wallToDate(iso, hm, BANGKOK);
-    const bkk = parts(instant, BANGKOK);
+    const here = zone();
+    const instant = wallToDate(iso, hm, here);
+    const home = parts(instant, here);
     const bru = parts(instant, BRUSSELS);
     let label = pad(bru.hour) + ":" + pad(bru.minute);
-    const bkkIso = isoFromParts(bkk);
+    const homeIso = isoFromParts(home);
     const bruIso = isoFromParts(bru);
-    if (bruIso !== bkkIso) label += " (" + dayLabel(bruIso) + ")";
+    if (bruIso !== homeIso) label += " (" + dayLabel(bruIso) + ")";
     return label;
   }
 
@@ -186,8 +206,10 @@ const TIME = (function () {
   }
 
   return {
-    BANGKOK: BANGKOK,
+    get BANGKOK() { return zone(); },
     BRUSSELS: BRUSSELS,
+    zone: zone,
+    zoneLabel: zoneLabel,
     WEEKDAYS: WEEKDAYS,
     todayIso: todayIso,
     addDays: addDays,

@@ -107,7 +107,8 @@ const GMAIL = (function () {
     title.textContent = msg.subject;
     const meta = document.createElement("div");
     meta.className = "item-meta";
-    meta.textContent = msg.sender + (msg.when ? " · " + msg.when : "");
+    const when = whenLabel(msg.at);
+    meta.textContent = msg.sender + (when ? " · " + when : "");
     link.append(title, meta);
     li.append(link);
     return li;
@@ -184,7 +185,7 @@ const GMAIL = (function () {
       sender: senderName(header(msg, "From")),
       from: decodeRfc2047(header(msg, "From")),
       subject: subjectLine(header(msg, "Subject")),
-      when: whenLabel(msg.internalDate)
+      at: msg.internalDate
     };
   }
 
@@ -240,6 +241,11 @@ const GMAIL = (function () {
       });
     });
     document.addEventListener("mail-filters", function () {
+      if (phase === "idle") return;
+      paint();
+    });
+    document.addEventListener("place-changed", function (event) {
+      if (event.detail && !event.detail.clock) return;
       if (phase === "idle") return;
       paint();
     });

@@ -181,7 +181,15 @@ const MEALS = (function () {
     });
   }
 
-  function bind() {}
+  function bind() {
+    document.addEventListener("place-changed", function (event) {
+      if (event.detail && !event.detail.clock) return;
+      const grid = document.getElementById("meal-grid");
+      if (!grid || (!grid.children.length && !loadError)) return;
+      markToday();
+      paintHome();
+    });
+  }
 
   return { bind: bind, load: load, paintHome: paintHome };
 })();

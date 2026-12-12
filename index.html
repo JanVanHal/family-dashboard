@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Family Home</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/picks.css">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -13,7 +14,7 @@
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"></span>
         <div>
-          <p class="brand-kicker">Chiang Rai</p>
+          <p id="brand-place" class="brand-kicker">Chiang Rai</p>
           <h1>Family Home</h1>
         </div>
       </div>
@@ -42,7 +43,7 @@
     <main id="main">
       <section id="view-setup" class="view" hidden>
         <article class="card setup-card">
-          <div id="weather-setup" class="weather-slot weather-inline">Loading weather for Chiang Rai…</div>
+          <div id="weather-setup" class="weather-slot weather-inline">Loading weather…</div>
           <h2>Google setup</h2>
           <p>Paste the Google OAuth Client ID and the Google Sheet ID for this family.</p>
           <p class="muted">How to get them is in the README.</p>
@@ -69,7 +70,7 @@
 
       <section id="view-signin" class="view" hidden>
         <article class="card setup-card">
-          <div id="weather-signin" class="weather-slot weather-inline">Loading weather for Chiang Rai…</div>
+          <div id="weather-signin" class="weather-slot weather-inline">Loading weather…</div>
           <h2>Welcome home</h2>
           <p>Sign in with your own Google account. The dashboard reads your calendars, the latest mail in your inbox, and the shared family sheet.</p>
           <button type="button" id="sign-in" class="btn primary">Sign in with Google</button>
@@ -80,7 +81,7 @@
       <section id="view-home" class="view" hidden>
         <div class="home-grid">
           <article class="card clock-card">
-            <p class="kicker">Bangkok</p>
+            <p id="clock-zone" class="kicker">Bangkok</p>
             <p id="clock-time" class="clock">--:--</p>
             <p id="clock-date" class="clock-date"></p>
           </article>
@@ -97,7 +98,7 @@
           </article>
         </div>
         <div class="home-more">
-          <article id="home-weather" class="card weather-slot">Loading weather for Chiang Rai…</article>
+          <article id="home-weather" class="card weather-slot">Loading weather…</article>
           <article class="card">
             <h2>Open chores</h2>
             <ul id="home-chores" class="list"></ul>
@@ -167,7 +168,7 @@
           <h2 class="toolbar-title">Inbox</h2>
           <button type="button" id="mail-refresh" class="btn">Refresh</button>
         </div>
-        <p class="muted">Latest 15 messages in this Google account's inbox. Read only. Each one opens in Gmail. Times are Bangkok time.</p>
+        <p id="mail-zone-note" class="muted" data-zone-note="mail">Latest 15 messages in this Google account's inbox. Read only. Each one opens in Gmail. Times are Bangkok time.</p>
         <div id="mail-chips" class="chips" role="group" aria-label="Mail filters"></div>
         <ul id="mail-list" class="list"></ul>
         <p id="mail-status" class="muted"></p>
@@ -219,7 +220,7 @@
         <div class="toolbar">
           <h2 class="toolbar-title">Message board</h2>
         </div>
-        <p class="muted">Short notes for the family. Newest first. Times are Bangkok time.</p>
+        <p id="msg-zone-note" class="muted" data-zone-note="messages">Short notes for the family. Newest first. Times are Bangkok time.</p>
         <form id="msg-form" class="composer">
           <input id="msg-text" type="text" maxlength="280" placeholder="Write a short note" autocomplete="off" required>
           <button type="submit" class="btn primary">Post</button>
@@ -264,6 +265,34 @@
           <p id="settings-copy-status" class="muted" hidden></p>
         </article>
         <article class="card">
+          <h2>Place and time</h2>
+          <p class="muted">Weather uses this place. Dates and times use this timezone. Amounts use this currency. Saved on this browser. Shifts can still show Brussels time as well.</p>
+          <form id="place-form" class="place-form">
+            <label>Weather location
+              <input id="place-query" type="search" placeholder="Search for a place" autocomplete="off">
+            </label>
+            <div class="setup-actions">
+              <button type="button" id="place-search" class="btn">Search</button>
+            </div>
+            <ul id="place-results" class="list"></ul>
+            <p id="place-current" class="muted"></p>
+            <label>Timezone
+              <select id="place-zone"></select>
+            </label>
+            <label>Currency
+              <select id="place-currency">
+                <option value="THB">THB</option>
+                <option value="EUR">EUR</option>
+                <option value="USD">USD</option>
+              </select>
+            </label>
+            <div class="setup-actions">
+              <button type="submit" class="btn primary">Save</button>
+            </div>
+          </form>
+          <p id="place-status" class="muted"></p>
+        </article>
+        <article class="card">
           <h2>Calendars</h2>
           <p class="muted">Show or hide each Google calendar for this account. Hidden calendars stay off Home and Calendar. This choice is saved on this browser for this Google account.</p>
           <ul id="cal-choice-list" class="list"></ul>
@@ -306,7 +335,7 @@
           <input id="shift-repeat" type="checkbox">
           Repeat every week
         </label>
-        <p class="muted">Times are Bangkok time.</p>
+        <p id="shift-zone-note" class="muted" data-zone-note="shift">Times are Bangkok time.</p>
         <div class="dialog-actions">
           <button type="button" id="shift-cancel" class="btn ghost">Cancel</button>
           <button type="submit" class="btn primary" value="save">Save</button>
@@ -326,7 +355,7 @@
         <label>Time
           <input id="event-time" type="time">
         </label>
-        <p class="muted">Bangkok time. Leave the time empty for an all-day event.</p>
+        <p id="event-zone-note" class="muted" data-zone-note="event">Bangkok time. Leave the time empty for an all-day event.</p>
         <label>Who
           <select id="event-who" required></select>
         </label>
@@ -354,6 +383,12 @@
         <label>Colour
           <input id="member-colour" type="color" value="#c46b4a">
         </label>
+        <div id="member-colours" class="pick-row" role="group" aria-label="Colour choices"></div>
+        <p class="muted">Ten colours, or the colour box for a custom one. Existing colours stay as they are.</p>
+        <p class="pick-label">Emoji</p>
+        <div id="member-emojis" class="pick-row" role="group" aria-label="Emoji choices"></div>
+        <input id="member-emoji" type="hidden" value="">
+        <p class="muted">Pick one. It shows next to this person's name. Leave it unset to show their initial.</p>
         <label class="check">
           <input id="member-brussels" type="checkbox">
           Also show Brussels time on shifts
@@ -368,6 +403,7 @@
 
   <script src="js/config.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/place.js"></script>
   <script src="js/time.js"></script>
   <script src="js/sheets.js"></script>
   <script src="js/auth.js"></script>

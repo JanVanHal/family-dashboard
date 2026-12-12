@@ -38,6 +38,11 @@ const MESSAGES = (function () {
     }).format(date);
   }
 
+  function authorLabel(name) {
+    const found = MEMBERS.list().find(function (member) { return member.name === name; });
+    return found ? MEMBERS.named(found) : name;
+  }
+
   function authorName() {
     const profile = AUTH.getProfile();
     if (!profile) return "Someone";
@@ -63,7 +68,7 @@ const MESSAGES = (function () {
     title.textContent = item.body;
     const meta = document.createElement("div");
     meta.className = "item-meta";
-    meta.textContent = item.author + " · " + whenLabel(item.at);
+    meta.textContent = authorLabel(item.author) + " · " + whenLabel(item.at);
     body.append(title, meta);
     li.append(body);
     if (withRemove) {
@@ -158,6 +163,11 @@ const MESSAGES = (function () {
   function bind() {
     const form = document.getElementById("msg-form");
     if (!form) return;
+    document.addEventListener("place-changed", function (event) {
+      if (event.detail && !event.detail.clock) return;
+      if (!items.length && !loadError) return;
+      render();
+    });
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       const input = document.getElementById("msg-text");

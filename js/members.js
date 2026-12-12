@@ -1,7 +1,38 @@
 /* Family members live on the "members" tab of the shared sheet. */
 const MEMBERS = (function () {
+  const COLOURS = ["#c46b4a", "#c4623e", "#d4a017", "#3e6b58", "#2a9d8f", "#457b9d", "#3d405b", "#6d597a", "#b44b6a", "#8a5a3b"];
+  const EMOJIS = ["😊", "👩", "👨", "👧", "👦", "👶", "👵", "👴", "🐶", "🐱"];
   let items = [];
   let editing = null;
+
+  function initial(text) {
+    const chars = Array.from(String(text || "").trim());
+    if (!chars.length) return "?";
+    return chars[0].toUpperCase();
+  }
+
+  function mark(member) {
+    if (!member) return "";
+    const emoji = String(member.emoji || "").trim();
+    if (emoji) return emoji;
+    return initial(member.name || member.email || "");
+  }
+
+  function named(member) {
+    if (!member) return "";
+    const name = member.name || "";
+    const face = mark(member);
+    if (!name) return face;
+    return face + " " + name;
+  }
+
+  function cleanEmoji(value, previous) {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    if (EMOJIS.indexOf(text) >= 0) return text;
+    if (previous && text === previous) return previous;
+    return "";
+  }
 
   function list() {
     return items.slice();
@@ -55,7 +86,7 @@ const MEMBERS = (function () {
       main.className = "member-main";
       const title = document.createElement("div");
       title.className = "item-title";
-      title.textContent = member.name;
+      title.textContent = named(member);
       const meta = document.createElement("div");
       meta.className = "item-meta";
       meta.textContent = member.email + (member.brussels ? " · Brussels time on shifts" : "");
@@ -87,8 +118,25 @@ const MEMBERS = (function () {
     document.getElementById("member-name").value = member ? member.name : "";
     document.getElementById("member-email").value = member ? member.email : "";
     document.getElementById("member-colour").value = safeColour(member && member.colour);
+    document.getElementById("member-emoji").value = member && member.emoji ? member.emoji : "";
     document.getElementById("member-brussels").checked = !!(member && member.brussels);
+    paintPicks();
     document.getElementById("member-dialog").showModal();
+  }
+
+  function paintPicks() {
+    const colour = String(document.getElementById("member-colour").value || "").toLowerCase();
+    document.querySelectorAll("[data-member-colour]").forEach(function (button) {
+      const on = button.getAttribute("data-member-colour").toLowerCase() === colour;
+      button.classList.toggle("is-on", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    const emoji = document.getElementById("member-emoji").value;
+    document.querySelectorAll("[data-member-emoji]").forEach(function (button) {
+      const on = button.getAttribute("data-member-emoji") === emoji;
+      button.classList.toggle("is-on", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
   }
 
   function closeDialog() {
@@ -103,6 +151,7 @@ const MEMBERS = (function () {
       email: row.email.trim().toLowerCase(),
       colour: safeColour(row.colour),
       brussels: row.brussels === "yes",
+      emoji: String(row.emoji || "").trim(),
       _row: row._row
     };
   }
@@ -125,7 +174,8 @@ const MEMBERS = (function () {
       name: document.getElementById("member-name").value.trim(),
       email: document.getElementById("member-email").value.trim().toLowerCase(),
       colour: safeColour(document.getElementById("member-colour").value),
-      brussels: document.getElementById("member-brussels").checked
+      brussels: document.getElementById("member-brussels").checked,
+      emoji: cleanEmoji(document.getElementById("member-emoji").value, editing && editing.emoji)
     };
     const duplicate = items.find(function (member) {
       return member.email === draft.email && member.id !== draft.id;
@@ -146,15 +196,50 @@ const MEMBERS = (function () {
   }
 
   async function removeMember(member) {
-    const ok = window.confirm("Remove " + member.name + " from the family list?");
+    const ok = window.confirm("Remove " + named(member) + " from the family list?");
     if (!ok) return;
     setStatus("Removing…");
     await SHEETS.removeRow("members", member._row);
     await load();
-    setStatus("Removed " + member.name + ".");
+    setStatus("Removed " + named(member) + ".");
+  }
+
+  function buildPicks() {
+    const colours = document.getElementById("member-colours");
+    const emojis = document.getElementById("member-emojis");
+    if (!colours || !emojis || colours.childElementCount) return;
+    COLOURS.forEach(function (colour) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "pick-swatch";
+      button.style.background = colour;
+      button.setAttribute("data-member-colour", colour);
+      button.setAttribute("aria-label", "Colour " + colour);
+      button.addEventListener("click", function () {
+        document.getElementById("member-colour").value = colour;
+        paintPicks();
+      });
+      colours.append(button);
+    });
+    EMOJIS.forEach(function (emoji) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "pick-btn";
+      button.textContent = emoji;
+      button.setAttribute("data-member-emoji", emoji);
+      button.setAttribute("aria-label", "Emoji " + emoji);
+      button.addEventListener("click", function () {
+        const input = document.getElementById("member-emoji");
+        input.value = input.value === emoji ? "" : emoji;
+        paintPicks();
+      });
+      emojis.append(button);
+    });
+    document.getElementById("member-colour").addEventListener("input", paintPicks);
   }
 
   function bind() {
+    buildPicks();
     document.getElementById("member-add").addEventListener("click", function () { openDialog(null); });
     document.getElementById("member-cancel").addEventListener("click", closeDialog);
     document.getElementById("member-form").addEventListener("submit", function (event) {
@@ -168,6 +253,8 @@ const MEMBERS = (function () {
     list: list,
     byId: byId,
     byEmail: byEmail,
-    colourFor: colourFor
+    colourFor: colourFor,
+    mark: mark,
+    named: named
   };
 })();

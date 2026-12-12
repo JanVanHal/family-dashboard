@@ -28,9 +28,9 @@ const HOME = (function () {
     title.textContent = event.title;
     const meta = document.createElement("div");
     meta.className = "item-meta";
-    const when = event.time ? event.time + " Bangkok" : "All day";
+    const when = event.time ? event.time + " " + TIME.zoneLabel() : "All day";
     const member = event.memberId ? MEMBERS.byId(event.memberId) : null;
-    const name = member ? member.name : (event.memberName || "");
+    const name = member ? MEMBERS.named(member) : (event.memberName || "");
     meta.textContent = name ? when + " · " + name : when;
     body.append(title, meta);
     item.append(swatch, body);
@@ -58,10 +58,10 @@ const HOME = (function () {
     const body = document.createElement("div");
     const title = document.createElement("div");
     title.className = "item-title";
-    title.textContent = member ? member.name : "Former member";
+    title.textContent = member ? MEMBERS.named(member) : "Former member";
     const meta = document.createElement("div");
     meta.className = "item-meta";
-    let text = shift.start + "–" + shift.end + " Bangkok";
+    let text = shift.start + "–" + shift.end + " " + TIME.zoneLabel();
     if (member && member.brussels) {
       const endIso = TIME.shiftEndIso(iso, shift.start, shift.end);
       text += " · Brussels " + TIME.brusselsLabel(iso, shift.start) + "–" + TIME.brusselsLabel(endIso, shift.end);
@@ -140,6 +140,13 @@ const HOME = (function () {
     });
     document.addEventListener("calendars-changed", function () {
       if (shownIso && AUTH.getToken()) paintEvents(shownIso).catch(function () {});
+    });
+    document.addEventListener("place-changed", function (event) {
+      if (event.detail && !event.detail.clock) return;
+      const iso = paintClock();
+      if (!AUTH.getToken()) return;
+      shownIso = iso;
+      refresh(iso).catch(function () {});
     });
   }
 
