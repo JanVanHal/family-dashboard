@@ -149,3 +149,4 @@ const LOCALCAL = (function () {
 
   return { bind: bind, render: render, focusIso: focusIso };
 })();
+window.LOCALCAL = LOCALCAL;

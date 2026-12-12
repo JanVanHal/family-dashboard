@@ -295,3 +295,4 @@ const EVENTS = (function () {
     upcoming: upcoming
   };
 })();
+window.EVENTS = EVENTS;
