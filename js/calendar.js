@@ -1,0 +1,252 @@
+/* Merges every Google calendar on the signed-in account. Times shown in Bangkok. */
+const CALENDAR = (function () {
+  let mode = "week";
+  let anchor = TIME.todayIso();
+  let viewEvents = [];
+  let dayCache = null;
+
+  function setStatus(message, isError) {
+    const el = document.getElementById("cal-status");
+    if (!el) return;
+    el.textContent = message || "";
+    el.className = isError ? "error" : "muted";
+  }
+
+  function ink(hex) {
+    const raw = String(hex || "").replace("#", "");
+    if (!/^[0-9a-fA-F]{6}$/.test(raw)) return "#1d140f";
+    const y = (parseInt(raw.slice(0, 2), 16) * 299 + parseInt(raw.slice(2, 4), 16) * 587 + parseInt(raw.slice(4, 6), 16) * 114) / 1000;
+    return y > 160 ? "#1d140f" : "#fffaf4";
+  }
+
+  function bkkDate(date) {
+    const bag = {};
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: TIME.BANGKOK,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(date).forEach(function (part) {
+      if (part.type !== "literal") bag[part.type] = part.value;
+    });
+    return bag.year + "-" + bag.month + "-" + bag.day;
+  }
+
+  async function paged(url) {
+    const items = [];
+    let pageToken = "";
+    do {
+      const join = url.indexOf("?") >= 0 ? "&" : "?";
+      const full = pageToken ? url + join + "pageToken=" + encodeURIComponent(pageToken) : url;
+      const res = await fetch(full, {
+        headers: { Authorization: "Bearer " + AUTH.getToken() }
+      });
+      if (res.status === 401) {
+        const err = new Error("Google sign-in expired. Sign in again.");
+        err.code = 401;
+        throw err;
+      }
+      if (!res.ok) {
+        let message = "Could not read Google Calendar.";
+        try {
+          const body = await res.json();
+          if (body.error && body.error.message) message = body.error.message;
+        } catch (err) { /* keep the short message */ }
+        const error = new Error(message);
+        error.code = res.status;
+        throw error;
+      }
+      const body = await res.json();
+      (body.items || []).forEach(function (item) { items.push(item); });
+      pageToken = body.nextPageToken || "";
+    } while (pageToken);
+    return items;
+  }
+
+  function pushSpan(out, item, cal, startIso, endIso, fromIso, untilIso, timeFor) {
+    let iso = fromIso;
+    let guard = 0;
+    while (iso < untilIso && iso < endIso && guard < 120) {
+      if (iso >= startIso) {
+        out.push({
+          iso: iso,
+          title: item.summary || "(No title)",
+          time: timeFor(iso),
+          calendarId: cal.id,
+          colour: cal.backgroundColor || "#e7b089"
+        });
+      }
+      iso = TIME.addDays(iso, 1);
+      guard += 1;
+    }
+  }
+
+  function expand(item, cal, startIso, endIso) {
+    const out = [];
+    if (!item.start || item.status === "cancelled") return out;
+    if (item.start.date) {
+      const until = (item.end && item.end.date) || TIME.addDays(item.start.date, 1);
+      pushSpan(out, item, cal, startIso, endIso, item.start.date, until, function () { return ""; });
+      return out;
+    }
+    if (!item.start.dateTime) return out;
+    const startAt = new Date(item.start.dateTime);
+    const endAt = new Date((item.end && item.end.dateTime) || item.start.dateTime);
+    if (Number.isNaN(startAt.getTime())) return out;
+    const first = bkkDate(startAt);
+    const lastInstant = new Date(Math.max(startAt.getTime(), endAt.getTime() - 1));
+    const until = TIME.addDays(bkkDate(lastInstant), 1);
+    pushSpan(out, item, cal, startIso, endIso, first, until, function (iso) {
+      return iso === first ? TIME.hmInZone(startAt, TIME.BANGKOK) : "";
+    });
+    return out;
+  }
+
+  async function fetchRange(startIso, endIso) {
+    const calendars = await paged("https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250");
+    const timeMin = TIME.wallToDate(startIso, "00:00", TIME.BANGKOK).toISOString();
+    const timeMax = TIME.wallToDate(endIso, "00:00", TIME.BANGKOK).toISOString();
+    const events = [];
+    const problems = [];
+    await Promise.all(calendars.map(async function (cal) {
+      const url = "https://www.googleapis.com/calendar/v3/calendars/" + encodeURIComponent(cal.id) +
+        "/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=" +
+        encodeURIComponent(timeMin) + "&timeMax=" + encodeURIComponent(timeMax);
+      try {
+        const items = await paged(url);
+        items.forEach(function (item) {
+          expand(item, cal, startIso, endIso).forEach(function (event) { events.push(event); });
+        });
+      } catch (err) {
+        if (err.code === 401) throw err;
+        problems.push(cal.summary || cal.id);
+      }
+    }));
+    events.sort(function (a, b) {
+      const rank = function (event) { return event.time ? "1" + event.time : "0"; };
+      return rank(a).localeCompare(rank(b)) || a.title.localeCompare(b.title);
+    });
+    return { events: events, problems: problems };
+  }
+
+  function rangeForView() {
+    if (mode === "month") {
+      const cells = TIME.monthCells(anchor);
+      return { start: cells[0].iso, end: TIME.addDays(cells[cells.length - 1].iso, 1), cells: cells };
+    }
+    const days = TIME.weekDates(anchor);
+    return {
+      start: days[0],
+      end: TIME.addDays(days[6], 1),
+      cells: days.map(function (iso) { return { iso: iso, inMonth: true }; })
+    };
+  }
+
+  function shiftMonth(iso, delta) {
+    const bits = iso.split("-").map(Number);
+    const next = new Date(Date.UTC(bits[0], bits[1] - 1 + delta, 1));
+    return next.getUTCFullYear() + "-" + String(next.getUTCMonth() + 1).padStart(2, "0") + "-01";
+  }
+
+  function render() {
+    const grid = document.getElementById("cal-grid");
+    const title = document.getElementById("cal-title");
+    if (!grid || !title) return;
+    const today = TIME.todayIso();
+    const spec = rangeForView();
+    title.textContent = mode === "month" ? TIME.monthTitle(anchor) : TIME.weekTitle(anchor);
+    grid.replaceChildren();
+    TIME.WEEKDAYS.forEach(function (name) {
+      const head = document.createElement("div");
+      head.className = "cal-head";
+      head.textContent = name;
+      grid.append(head);
+    });
+    spec.cells.forEach(function (cell) {
+      const el = document.createElement("div");
+      const out = mode === "month" && !cell.inMonth;
+      el.className = "day-cell" + (cell.iso === today ? " is-today" : "") + (out ? " is-out" : "");
+      el.dataset.label = TIME.dayLabel(cell.iso);
+      const num = document.createElement("div");
+      num.className = "day-num";
+      num.textContent = String(Number(cell.iso.slice(8)));
+      el.append(num);
+      viewEvents.filter(function (event) { return event.iso === cell.iso; }).forEach(function (event) {
+        const colour = MEMBERS.colourFor(event.calendarId, event.colour);
+        const pill = document.createElement("div");
+        pill.className = "event-pill";
+        pill.style.background = colour;
+        pill.style.color = ink(colour);
+        if (event.time) {
+          const when = document.createElement("small");
+          when.textContent = event.time;
+          pill.append(when);
+        }
+        pill.append(document.createTextNode(event.title));
+        el.append(pill);
+      });
+      grid.append(el);
+    });
+  }
+
+  async function refresh() {
+    setStatus("Loading calendars…");
+    const spec = rangeForView();
+    const result = await fetchRange(spec.start, spec.end);
+    viewEvents = result.events;
+    render();
+    if (result.problems.length) {
+      setStatus("Some calendars could not be read: " + result.problems.join(", "), true);
+      return;
+    }
+    setStatus(viewEvents.length ? "" : "Nothing on the calendar for this " + mode + ".");
+  }
+
+  async function eventsForDay(iso) {
+    if (dayCache && dayCache.iso === iso) return dayCache.events.slice();
+    const result = await fetchRange(iso, TIME.addDays(iso, 1));
+    dayCache = { iso: iso, events: result.events };
+    return result.events.slice();
+  }
+
+  function reset() {
+    viewEvents = [];
+    dayCache = null;
+    anchor = TIME.todayIso();
+    mode = "week";
+  }
+
+  function bind() {
+    document.querySelectorAll("[data-cal-mode]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        mode = button.getAttribute("data-cal-mode");
+        document.querySelectorAll("[data-cal-mode]").forEach(function (other) {
+          other.classList.toggle("is-active", other === button);
+        });
+        refresh().catch(function (err) { setStatus(err.message, true); });
+      });
+    });
+    document.getElementById("cal-prev").addEventListener("click", function () {
+      anchor = mode === "month" ? shiftMonth(anchor, -1) : TIME.addDays(anchor, -7);
+      refresh().catch(function (err) { setStatus(err.message, true); });
+    });
+    document.getElementById("cal-next").addEventListener("click", function () {
+      anchor = mode === "month" ? shiftMonth(anchor, 1) : TIME.addDays(anchor, 7);
+      refresh().catch(function (err) { setStatus(err.message, true); });
+    });
+    document.getElementById("cal-today").addEventListener("click", function () {
+      anchor = TIME.todayIso();
+      refresh().catch(function (err) { setStatus(err.message, true); });
+    });
+    document.addEventListener("family-data", function () {
+      if (AUTH.getToken()) render();
+    });
+  }
+
+  return {
+    bind: bind,
+    refresh: refresh,
+    eventsForDay: eventsForDay,
+    reset: reset
+  };
+})();

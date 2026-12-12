@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Family Home</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <p class="brand-kicker">Chiang Rai</p>
+          <h1>Family Home</h1>
+        </div>
+      </div>
+      <div class="top-actions">
+        <p id="who" class="who" hidden></p>
+        <button type="button" id="theme-toggle" class="btn ghost" aria-label="Toggle colour mode">Theme</button>
+        <button type="button" id="sign-out" class="btn ghost" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <nav class="nav" id="nav" hidden aria-label="Main">
+      <button type="button" class="nav-btn is-active" data-view="home">Home</button>
+      <button type="button" class="nav-btn" data-view="calendar">Calendar</button>
+      <button type="button" class="nav-btn" data-view="schedules">Work</button>
+      <button type="button" class="nav-btn" data-view="members">Family</button>
+    </nav>
+
+    <main id="main">
+      <section id="view-setup" class="view" hidden>
+        <article class="card setup-card">
+          <h2>Almost ready</h2>
+          <p id="setup-message">This dashboard needs a quick setup before anyone can sign in.</p>
+          <ol id="setup-steps"></ol>
+          <p class="muted">See README.md for the full steps. The Google Client ID is not a secret; leave it empty in the public repo until you fill it in.</p>
+        </article>
+      </section>
+
+      <section id="view-signin" class="view" hidden>
+        <article class="card setup-card">
+          <h2>Welcome home</h2>
+          <p>Sign in with your own Google account. The dashboard reads your calendars and the shared family sheet.</p>
+          <button type="button" id="sign-in" class="btn primary">Sign in with Google</button>
+          <p id="auth-error" class="error" hidden></p>
+        </article>
+      </section>
+
+      <section id="view-home" class="view" hidden>
+        <div class="home-grid">
+          <article class="card clock-card">
+            <p class="kicker">Bangkok</p>
+            <p id="clock-time" class="clock">--:--</p>
+            <p id="clock-date" class="clock-date"></p>
+          </article>
+          <article class="card">
+            <h2>Today</h2>
+            <ul id="today-events" class="list"></ul>
+          </article>
+          <article class="card">
+            <h2>Who works today</h2>
+            <ul id="today-shifts" class="list"></ul>
+          </article>
+        </div>
+      </section>
+
+      <section id="view-calendar" class="view" hidden>
+        <div class="toolbar">
+          <div class="seg" role="group" aria-label="Calendar range">
+            <button type="button" class="seg-btn is-active" data-cal-mode="week">Week</button>
+            <button type="button" class="seg-btn" data-cal-mode="month">Month</button>
+          </div>
+          <div class="toolbar-nav">
+            <button type="button" id="cal-prev" class="btn">Previous</button>
+            <button type="button" id="cal-today" class="btn">Today</button>
+            <button type="button" id="cal-next" class="btn">Next</button>
+          </div>
+          <h2 id="cal-title" class="toolbar-title"></h2>
+        </div>
+        <div id="cal-grid" class="cal-grid"></div>
+        <p id="cal-status" class="muted"></p>
+      </section>
+
+      <section id="view-schedules" class="view" hidden>
+        <div class="toolbar">
+          <div class="toolbar-nav">
+            <button type="button" id="sch-prev" class="btn">Previous</button>
+            <button type="button" id="sch-today" class="btn">This week</button>
+            <button type="button" id="sch-next" class="btn">Next</button>
+          </div>
+          <h2 id="sch-title" class="toolbar-title"></h2>
+          <button type="button" id="sch-add" class="btn primary">Add shift</button>
+        </div>
+        <div id="sch-grid" class="sch-grid"></div>
+        <p id="sch-status" class="muted"></p>
+      </section>
+
+      <section id="view-members" class="view" hidden>
+        <div class="toolbar">
+          <h2 class="toolbar-title">Family members</h2>
+          <button type="button" id="member-add" class="btn primary">Add member</button>
+        </div>
+        <ul id="member-list" class="member-list"></ul>
+        <p id="member-status" class="muted"></p>
+      </section>
+    </main>
+
+    <dialog id="shift-dialog">
+      <form id="shift-form" method="dialog">
+        <h2 id="shift-dialog-title">Shift</h2>
+        <label>Member
+          <select id="shift-member" required></select>
+        </label>
+        <label>Day
+          <input id="shift-date" type="date" required>
+        </label>
+        <div class="row-2">
+          <label>Start
+            <input id="shift-start" type="time" required>
+          </label>
+          <label>End
+            <input id="shift-end" type="time" required>
+          </label>
+        </div>
+        <label class="check">
+          <input id="shift-repeat" type="checkbox">
+          Repeat every week
+        </label>
+        <p class="muted">Times are Bangkok time.</p>
+        <div class="dialog-actions">
+          <button type="button" id="shift-cancel" class="btn ghost">Cancel</button>
+          <button type="submit" class="btn primary" value="save">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="member-dialog">
+      <form id="member-form" method="dialog">
+        <h2 id="member-dialog-title">Family member</h2>
+        <label>Name
+          <input id="member-name" type="text" required maxlength="40" autocomplete="name">
+        </label>
+        <label>Google email
+          <input id="member-email" type="email" required autocomplete="email">
+        </label>
+        <label>Colour
+          <input id="member-colour" type="color" value="#c46b4a">
+        </label>
+        <label class="check">
+          <input id="member-brussels" type="checkbox">
+          Also show Brussels time on shifts
+        </label>
+        <div class="dialog-actions">
+          <button type="button" id="member-cancel" class="btn ghost">Cancel</button>
+          <button type="submit" class="btn primary" value="save">Save</button>
+        </div>
+      </form>
+    </dialog>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/time.js"></script>
+  <script src="js/sheets.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/members.js"></script>
+  <script src="js/schedules.js"></script>
+  <script src="js/calendar.js"></script>
+  <script src="js/home.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

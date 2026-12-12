@@ -1,0 +1,187 @@
+/* One Google Sheet. One tab per feature. Creates missing tabs and headers. */
+const SHEETS = (function () {
+  const MEMBERS = ["id", "name", "email", "colour", "brussels"];
+  const SCHEDULES = ["id", "memberId", "date", "start", "end", "repeat"];
+  const TABS = {
+    members: MEMBERS,
+    schedules: SCHEDULES
+  };
+
+  let token = "";
+  let spreadsheetId = "";
+
+  function configure(nextToken, nextSheetId) {
+    token = nextToken || "";
+    spreadsheetId = nextSheetId || "";
+  }
+
+  function newId() {
+    return "id_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+  }
+
+  async function parseError(res) {
+    const text = await res.text();
+    try {
+      const body = JSON.parse(text);
+      if (body.error && body.error.message) return body.error.message;
+    } catch (err) {
+      /* plain text */
+    }
+    return text || res.statusText || "Sheets request failed";
+  }
+
+  async function request(path, options) {
+    if (!token) throw new Error("Sign in before using the family sheet.");
+    if (!spreadsheetId) throw new Error("SHEET_ID is empty.");
+    const res = await fetch("https://sheets.googleapis.com/v4/spreadsheets/" + spreadsheetId + path, {
+      method: (options && options.method) || "GET",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: options && options.body ? JSON.stringify(options.body) : undefined
+    });
+    if (res.status === 401) {
+      const err = new Error("Google sign-in expired. Sign in again.");
+      err.code = 401;
+      throw err;
+    }
+    if (!res.ok) {
+      const err = new Error(await parseError(res));
+      err.code = res.status;
+      throw err;
+    }
+    if (res.status === 204) return null;
+    return res.json();
+  }
+
+  async function ensureTab(title, existing) {
+    if (existing[title]) return;
+    await request(":batchUpdate", {
+      method: "POST",
+      body: {
+        requests: [{ addSheet: { properties: { title: title } } }]
+      }
+    });
+  }
+
+  async function ensureHeader(title, headers) {
+    const data = await request("/values/" + encodeURIComponent(title + "!A1:Z1"));
+    const row = (data.values && data.values[0]) || [];
+    const ok = headers.every(function (name, i) { return row[i] === name; });
+    if (ok) return;
+    await request("/values/" + encodeURIComponent(title + "!A1") + "?valueInputOption=RAW", {
+      method: "PUT",
+      body: { values: [headers] }
+    });
+  }
+
+  async function ensureReady() {
+    const doc = await request("?fields=sheets.properties(title)");
+    const existing = {};
+    (doc.sheets || []).forEach(function (sheet) {
+      existing[sheet.properties.title] = true;
+    });
+    const names = Object.keys(TABS);
+    for (let i = 0; i < names.length; i += 1) {
+      await ensureTab(names[i], existing);
+      await ensureHeader(names[i], TABS[names[i]]);
+    }
+  }
+
+  function rowsToObjects(values, headers) {
+    const table = values || [];
+    if (table.length < 2) return [];
+    return table.slice(1).map(function (row, index) {
+      const item = { _row: index + 2 };
+      headers.forEach(function (key, i) {
+        item[key] = row[i] != null ? String(row[i]) : "";
+      });
+      return item;
+    }).filter(function (item) {
+      return headers.some(function (key) { return item[key].trim() !== ""; });
+    });
+  }
+
+  async function read(tab) {
+    const headers = TABS[tab];
+    const data = await request("/values/" + encodeURIComponent(tab + "!A:Z"));
+    return rowsToObjects(data.values, headers);
+  }
+
+  function memberValues(item) {
+    return [
+      item.id,
+      item.name,
+      item.email,
+      item.colour,
+      item.brussels === true || item.brussels === "yes" ? "yes" : "no"
+    ];
+  }
+
+  function shiftValues(item) {
+    return [
+      item.id,
+      item.memberId,
+      item.date,
+      item.start,
+      item.end,
+      item.repeat === true || item.repeat === "yes" ? "yes" : "no"
+    ];
+  }
+
+  async function append(tab, values) {
+    await request(
+      "/values/" + encodeURIComponent(tab + "!A1") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+      { method: "POST", body: { values: [values] } }
+    );
+  }
+
+  async function writeRow(tab, rowNumber, values) {
+    const range = tab + "!A" + rowNumber;
+    await request("/values/" + encodeURIComponent(range) + "?valueInputOption=RAW", {
+      method: "PUT",
+      body: { values: [values] }
+    });
+  }
+
+  async function sheetNumericId(title) {
+    const doc = await request("?fields=sheets.properties(sheetId,title)");
+    const found = (doc.sheets || []).find(function (sheet) {
+      return sheet.properties.title === title;
+    });
+    if (!found) throw new Error("Missing sheet tab: " + title);
+    return found.properties.sheetId;
+  }
+
+  async function removeRow(tab, rowNumber) {
+    const id = await sheetNumericId(tab);
+    await request(":batchUpdate", {
+      method: "POST",
+      body: {
+        requests: [{
+          deleteDimension: {
+            range: {
+              sheetId: id,
+              dimension: "ROWS",
+              startIndex: rowNumber - 1,
+              endIndex: rowNumber
+            }
+          }
+        }]
+      }
+    });
+  }
+
+  return {
+    configure: configure,
+    newId: newId,
+    ensureReady: ensureReady,
+    read: read,
+    append: append,
+    writeRow: writeRow,
+    removeRow: removeRow,
+    memberValues: memberValues,
+    shiftValues: shiftValues
+  };
+})();
