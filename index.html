@@ -79,45 +79,98 @@
       </section>
 
       <section id="view-home" class="view" hidden>
-        <div class="home-grid">
-          <article class="card clock-card">
-            <p id="clock-zone" class="kicker">Bangkok</p>
-            <p id="clock-time" class="clock">--:--</p>
-            <p id="clock-date" class="clock-date"></p>
-          </article>
-          <article class="card">
-            <div class="card-head">
-              <h2>Today</h2>
-              <button type="button" id="home-add-event" class="btn primary">Add event</button>
-            </div>
-            <ul id="today-events" class="list"></ul>
-          </article>
-          <article class="card">
-            <h2>Who works today</h2>
-            <ul id="today-shifts" class="list"></ul>
-          </article>
+        <article class="card clock-card">
+          <p id="clock-zone" class="kicker">Bangkok</p>
+          <p id="clock-time" class="clock">--:--:--</p>
+          <p id="clock-date" class="clock-date"></p>
+        </article>
+        <div class="home-tools">
+          <p class="muted">Drag a section by its handle. Hide or show it with the button on the title.</p>
+          <button type="button" id="home-reset-layout" class="btn ghost">Reset layout</button>
         </div>
-        <div class="home-more">
-          <article id="home-weather" class="card weather-slot">Loading weather…</article>
-          <article class="card">
-            <h2>Open chores</h2>
-            <ul id="home-chores" class="list"></ul>
+        <div id="home-sections" class="home-sections">
+          <article class="card home-section" data-section="events">
+            <header class="section-head">
+              <button type="button" class="drag-handle" aria-label="Drag Today"><span class="grip" aria-hidden="true"></span></button>
+              <h2>Today</h2>
+              <div class="section-actions">
+                <button type="button" id="home-add-event" class="btn primary">Add event</button>
+                <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+              </div>
+            </header>
+            <div class="section-body">
+              <ul id="today-events" class="list"></ul>
+            </div>
           </article>
-          <article class="card">
-            <h2>Open to-dos</h2>
-            <ul id="home-todos" class="list"></ul>
+          <article class="card home-section" data-section="shifts">
+            <header class="section-head">
+              <button type="button" class="drag-handle" aria-label="Drag Who works today"><span class="grip" aria-hidden="true"></span></button>
+              <h2>Who works today</h2>
+              <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+            </header>
+            <div class="section-body">
+              <ul id="today-shifts" class="list"></ul>
+            </div>
           </article>
-          <article class="card">
-            <h2>Today's meals</h2>
-            <ul id="home-meals" class="list"></ul>
+          <article class="card home-section" data-section="weather">
+            <header class="section-head">
+              <button type="button" class="drag-handle" aria-label="Drag Weather"><span class="grip" aria-hidden="true"></span></button>
+              <h2>Weather</h2>
+              <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+            </header>
+            <div class="section-body">
+              <div id="home-weather" class="weather-slot">Loading weather…</div>
+            </div>
           </article>
-          <article class="card">
-            <h2>Messages</h2>
-            <ul id="home-messages" class="list"></ul>
+          <article class="card home-section" data-section="chores">
+            <header class="section-head">
+              <button type="button" class="drag-handle" aria-label="Drag Open chores"><span class="grip" aria-hidden="true"></span></button>
+              <h2>Open chores</h2>
+              <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+            </header>
+            <div class="section-body">
+              <ul id="home-chores" class="list"></ul>
+            </div>
           </article>
-          <article class="card">
-            <h2>Mail</h2>
-            <ul id="home-mail" class="list"></ul>
+          <article class="card home-section" data-section="todos">
+            <header class="section-head">
+              <button type="button" class="drag-handle" aria-label="Drag Open to-dos"><span class="grip" aria-hidden="true"></span></button>
+              <h2>Open to-dos</h2>
+              <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+            </header>
+            <div class="section-body">
+              <ul id="home-todos" class="list"></ul>
+            </div>
+          </article>
+          <article class="card home-section" data-section="meals">
+            <header class="section-head">
+              <button type="button" class="drag-handle" aria-label="Drag Today's meals"><span class="grip" aria-hidden="true"></span></button>
+              <h2>Today's meals</h2>
+              <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+            </header>
+            <div class="section-body">
+              <ul id="home-meals" class="list"></ul>
+            </div>
+          </article>
+          <article class="card home-section" data-section="messages">
+            <header class="section-head">
+              <button type="button" class="drag-handle" aria-label="Drag Messages"><span class="grip" aria-hidden="true"></span></button>
+              <h2>Messages</h2>
+              <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+            </header>
+            <div class="section-body">
+              <ul id="home-messages" class="list"></ul>
+            </div>
+          </article>
+          <article class="card home-section" data-section="mail">
+            <header class="section-head">
+              <button type="button" class="drag-handle" aria-label="Drag Mail"><span class="grip" aria-hidden="true"></span></button>
+              <h2>Mail</h2>
+              <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
+            </header>
+            <div class="section-body">
+              <ul id="home-mail" class="list"></ul>
+            </div>
           </article>
         </div>
       </section>
@@ -422,6 +475,7 @@
   <script src="js/meals.js"></script>
   <script src="js/info.js"></script>
   <script src="js/home.js"></script>
+  <script src="js/layout.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

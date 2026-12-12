@@ -31,9 +31,10 @@ const TIME = (function () {
       month: "2-digit",
       day: "2-digit",
       hour: "2-digit",
-      minute: "2-digit"
+      minute: "2-digit",
+      second: "2-digit"
     });
-    const bag = { year: "1970", month: "01", day: "01", hour: "00", minute: "00", weekday: "Mon" };
+    const bag = { year: "1970", month: "01", day: "01", hour: "00", minute: "00", second: "00", weekday: "Mon" };
     fmt.formatToParts(date).forEach(function (p) {
       if (p.type !== "literal") bag[p.type] = p.value;
     });
@@ -55,6 +56,7 @@ const TIME = (function () {
       day: day,
       hour: hour,
       minute: Number(bag.minute),
+      second: Number(bag.second),
       weekday: bag.weekday
     };
   }
@@ -135,7 +137,7 @@ const TIME = (function () {
       year: "numeric"
     }).format(now || new Date());
     return {
-      time: pad(p.hour) + ":" + pad(p.minute),
+      time: pad(p.hour) + ":" + pad(p.minute) + ":" + pad(p.second),
       date: long,
       iso: isoFromParts(p)
     };

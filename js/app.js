@@ -255,6 +255,7 @@
     MEALS.bind();
     INFO.bind();
     HOME.bind();
+    LAYOUT.bind();
     SETTINGS.bind();
     PLACE.bind();
     SETTINGS.subscribe(onSettings);

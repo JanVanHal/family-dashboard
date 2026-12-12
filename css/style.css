@@ -138,12 +138,73 @@ html[data-theme="dark"] .btn.danger { color: #ffb4ac; border-color: #6a3834; }
 .setup-card { max-width: 640px; margin: 8vh auto; display: grid; gap: 14px; }
 .setup-card ol { margin: 0; padding-left: 1.2rem; display: grid; gap: 8px; }
 
-.home-grid, .home-more { display: grid; gap: 14px; }
+.home-sections { display: grid; gap: 14px; align-items: start; }
 .view:not([hidden]) { display: grid; gap: 14px; }
 .nav[hidden] { display: none; }
 
-.clock { font-size: clamp(3rem, 10vw, 5.2rem); font-weight: 720; letter-spacing: -0.04em; line-height: 1; }
-.clock-date { font-size: 1.2rem; margin-top: 8px; }
+.clock-card { text-align: center; padding: 28px 18px 26px; }
+.clock {
+  font-size: clamp(2.7rem, 12vw, 9rem);
+  font-weight: 720;
+  letter-spacing: -0.045em;
+  line-height: 0.92;
+  font-variant-numeric: tabular-nums;
+}
+.clock-date { font-size: clamp(1.25rem, 2.6vw, 1.9rem); margin-top: 12px; }
+.clock-card .kicker { font-size: 0.95rem; }
+
+.home-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.section-head h2 { flex: 1; min-width: 0; }
+.section-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.drag-handle {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  padding: 0;
+}
+.grip {
+  width: 16px;
+  height: 18px;
+  background-image: radial-gradient(circle, var(--muted) 1.4px, transparent 1.6px);
+  background-size: 8px 6px;
+  background-repeat: repeat;
+}
+.section-toggle {
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  padding: 4px 12px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.home-section.is-dragging {
+  opacity: 0.72;
+  outline: 2px dashed var(--accent);
+  cursor: grabbing;
+}
+body.is-home-dragging { user-select: none; cursor: grabbing; }
+body.is-home-dragging .drag-handle { cursor: grabbing; }
 .kicker { color: var(--sage); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.8rem; }
 .muted { color: var(--muted); }
 .error { color: #a33b32; font-weight: 650; }
@@ -304,19 +365,20 @@ input[type="color"] { width: 72px; height: var(--tap); border: 0; background: tr
     margin-bottom: 18px;
     padding: 6px;
   }
-  .home-grid {
-    grid-template-columns: 0.9fr 1.3fr 1fr;
-    align-items: start;
+  .home-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .clock-card {
+    min-height: 28vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
-  .home-more {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: start;
-  }
-  .clock-card { min-height: 240px; }
+}
+
+@media (min-width: 1200px) {
+  .home-sections { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (min-width: 900px) and (orientation: landscape) {
-  .home-grid { min-height: 42vh; }
   .day-cell { min-height: 120px; }
 }
 
