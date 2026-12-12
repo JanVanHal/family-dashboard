@@ -1,7 +1,9 @@
 /* Household wall clock, Monday weeks, and Brussels labels for shifts.
-   The household timezone comes from Settings. Default is Asia/Bangkok. */
+   The household timezone comes from Settings. Default is Asia/Bangkok.
+   Amsterdam is Europe/Amsterdam and follows daylight saving. */
 const TIME = (function () {
   const BRUSSELS = "Europe/Brussels";
+  const AMSTERDAM = "Europe/Amsterdam";
 
   function zone() {
     try {
@@ -126,20 +128,32 @@ const TIME = (function () {
     return cells;
   }
 
-  function clock(now) {
-    const here = zone();
-    const p = parts(now || new Date(), here);
+  function face(now, timeZone) {
+    const when = now || new Date();
+    const p = parts(when, timeZone);
     const long = new Intl.DateTimeFormat("en-GB", {
-      timeZone: here,
+      timeZone: timeZone,
       weekday: "long",
       day: "numeric",
       month: "long",
       year: "numeric"
-    }).format(now || new Date());
+    }).format(when);
     return {
       time: pad(p.hour) + ":" + pad(p.minute) + ":" + pad(p.second),
       date: long,
       iso: isoFromParts(p)
+    };
+  }
+
+  function clock(now) {
+    return face(now, zone());
+  }
+
+  function clocks(now) {
+    const when = now || new Date();
+    return {
+      local: face(when, zone()),
+      amsterdam: face(when, AMSTERDAM)
     };
   }
 
@@ -202,6 +216,89 @@ const TIME = (function () {
     return bits[0] * 60 + bits[1];
   }
 
+  const MONTHS = {
+    jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+    jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12
+  };
+
+  function isoFromYmd(year, month, day) {
+    if (year < 1970 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return "";
+    const check = new Date(Date.UTC(year, month - 1, day));
+    if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return "";
+    return year + "-" + pad(month) + "-" + pad(day);
+  }
+
+  /* Google Sheets date serials count from 1899-12-30. The integer is the
+     civil date, not a UTC instant, so it must not be formatted in a timezone. */
+  function serialToIso(serial) {
+    if (!Number.isFinite(serial)) return "";
+    const whole = Math.floor(serial + 1e-9);
+    if (whole < 20000 || whole > 80000) return "";
+    const utc = new Date(Date.UTC(1899, 11, 30) + whole * 86400000);
+    return isoFromYmd(utc.getUTCFullYear(), utc.getUTCMonth() + 1, utc.getUTCDate());
+  }
+
+  function fractionToHm(serial) {
+    if (!Number.isFinite(serial)) return "";
+    const frac = serial - Math.floor(serial);
+    if (frac <= 0) return "";
+    const total = Math.round(frac * 1440) % 1440;
+    return pad(Math.floor(total / 60)) + ":" + pad(total % 60);
+  }
+
+  function sheetDay(value) {
+    if (typeof value === "number") return serialToIso(value);
+    const text = String(value == null ? "" : value).trim();
+    if (!text) return "";
+    if (/^\d+(\.\d+)?$/.test(text)) return serialToIso(Number(text));
+    let match = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+    if (match) return isoFromYmd(Number(match[1]), Number(match[2]), Number(match[3]));
+    match = text.match(/^(\d{4})[/.](\d{1,2})[/.](\d{1,2})(?:\s.*)?$/);
+    if (match) return isoFromYmd(Number(match[1]), Number(match[2]), Number(match[3]));
+    match = text.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(?:\s.*)?$/);
+    if (match) {
+      const first = Number(match[1]);
+      const second = Number(match[2]);
+      const year = Number(match[3]);
+      if (first > 12 && second <= 12) return isoFromYmd(year, second, first);
+      if (second > 12 && first <= 12) return isoFromYmd(year, first, second);
+      return isoFromYmd(year, second, first);
+    }
+    match = text.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})/);
+    if (match && MONTHS[match[2].slice(0, 3).toLowerCase()]) {
+      return isoFromYmd(Number(match[3]), MONTHS[match[2].slice(0, 3).toLowerCase()], Number(match[1]));
+    }
+    match = text.match(/^([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})/);
+    if (match && MONTHS[match[1].slice(0, 3).toLowerCase()]) {
+      return isoFromYmd(Number(match[3]), MONTHS[match[1].slice(0, 3).toLowerCase()], Number(match[2]));
+    }
+    return "";
+  }
+
+  function sheetClock(value) {
+    if (typeof value === "number" && Number.isFinite(value)) return fractionToHm(value);
+    const text = String(value == null ? "" : value).trim();
+    if (!text) return "";
+    if (/^\d+\.\d+$/.test(text)) return fractionToHm(Number(text));
+    let match = text.match(/(?:T|\s)(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
+    if (!match) match = text.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
+    if (!match) return "";
+    let hour = Number(match[1]);
+    const minute = Number(match[2]);
+    const ampm = (match[3] || "").toUpperCase();
+    if (ampm === "PM" && hour < 12) hour += 12;
+    if (ampm === "AM" && hour === 12) hour = 0;
+    if (hour > 23 || minute > 59) return "";
+    return pad(hour) + ":" + pad(minute);
+  }
+
+  function sheetDateTime(dateValue, timeValue) {
+    const date = sheetDay(dateValue);
+    const fromColumn = sheetClock(timeValue);
+    const fromDate = fromColumn ? "" : sheetClock(dateValue);
+    return { date: date, time: fromColumn || fromDate };
+  }
+
   function shiftEndIso(iso, start, end) {
     if (minutes(end) < minutes(start)) return addDays(iso, 1);
     return iso;
@@ -210,6 +307,7 @@ const TIME = (function () {
   return {
     get BANGKOK() { return zone(); },
     BRUSSELS: BRUSSELS,
+    AMSTERDAM: AMSTERDAM,
     zone: zone,
     zoneLabel: zoneLabel,
     WEEKDAYS: WEEKDAYS,
@@ -220,6 +318,10 @@ const TIME = (function () {
     weekDates: weekDates,
     monthCells: monthCells,
     clock: clock,
+    clocks: clocks,
+    sheetDay: sheetDay,
+    sheetClock: sheetClock,
+    sheetDateTime: sheetDateTime,
     dayLabel: dayLabel,
     monthTitle: monthTitle,
     weekTitle: weekTitle,

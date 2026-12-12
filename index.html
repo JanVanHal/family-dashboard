@@ -6,6 +6,7 @@
   <title>Family Home</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/picks.css">
+  <link rel="stylesheet" href="css/clock.css">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -28,7 +29,7 @@
     <nav class="nav" id="nav" hidden aria-label="Main">
       <button type="button" class="nav-btn is-active" data-view="home">Home</button>
       <button type="button" class="nav-btn" data-view="calendar">Calendar</button>
-      <button type="button" class="nav-btn" data-view="schedules">Work</button>
+      <button type="button" class="nav-btn" data-view="schedules">Local calendar</button>
       <button type="button" class="nav-btn" data-view="members">Family</button>
       <button type="button" class="nav-btn" data-view="mail">Mail</button>
       <button type="button" class="nav-btn" data-view="shopping" title="Shopping list">Shop</button>
@@ -79,10 +80,25 @@
       </section>
 
       <section id="view-home" class="view" hidden>
-        <article class="card clock-card">
-          <p id="clock-zone" class="kicker">Bangkok</p>
-          <p id="clock-time" class="clock">--:--:--</p>
-          <p id="clock-date" class="clock-date"></p>
+        <article class="card clock-card clock-size-small" id="clock-card">
+          <div class="clock-size" role="group" aria-label="Clock size">
+            <button type="button" class="seg-btn is-active" data-clock-size="small" aria-pressed="true">Small</button>
+            <button type="button" class="seg-btn" data-clock-size="medium" aria-pressed="false">Medium</button>
+            <button type="button" class="seg-btn" data-clock-size="large" aria-pressed="false">Large</button>
+            <button type="button" class="seg-btn" data-clock-size="xlarge" aria-pressed="false">Extra large</button>
+          </div>
+          <div class="clock-pair">
+            <div class="clock-face">
+              <p class="kicker">Local</p>
+              <p id="clock-time" class="clock">--:--:--</p>
+              <p id="clock-date" class="clock-date"></p>
+            </div>
+            <div class="clock-face">
+              <p class="kicker">Amsterdam</p>
+              <p id="clock-amsterdam" class="clock">--:--:--</p>
+              <p id="clock-amsterdam-date" class="clock-date"></p>
+            </div>
+          </div>
         </article>
         <div class="home-tools">
           <p class="muted">Drag a section by its handle. Hide or show it with the button on the title.</p>
@@ -99,17 +115,20 @@
               </div>
             </header>
             <div class="section-body">
+              <p id="events-error" class="js-events-error error" hidden></p>
+              <p id="today-events-error" class="error" hidden></p>
               <ul id="today-events" class="list"></ul>
             </div>
           </article>
-          <article class="card home-section" data-section="shifts">
+          <article class="card home-section" data-section="local">
             <header class="section-head">
-              <button type="button" class="drag-handle" aria-label="Drag Who works today"><span class="grip" aria-hidden="true"></span></button>
-              <h2>Who works today</h2>
+              <button type="button" class="drag-handle" aria-label="Drag Local calendar today"><span class="grip" aria-hidden="true"></span></button>
+              <h2>Local calendar today</h2>
               <button type="button" class="section-toggle" aria-expanded="true">Hide</button>
             </header>
             <div class="section-body">
-              <ul id="today-shifts" class="list"></ul>
+              <p id="today-local-error" class="js-events-error error" hidden></p>
+              <ul id="today-local" class="list"></ul>
             </div>
           </article>
           <article class="card home-section" data-section="weather">
@@ -190,21 +209,26 @@
           <button type="button" id="cal-add" class="btn primary">Add event</button>
         </div>
         <div id="cal-grid" class="cal-grid"></div>
+        <p id="cal-events-error" class="js-events-error error" hidden></p>
         <p id="cal-status" class="muted"></p>
       </section>
 
       <section id="view-schedules" class="view" hidden>
         <div class="toolbar">
           <div class="toolbar-nav">
-            <button type="button" id="sch-prev" class="btn">Previous</button>
-            <button type="button" id="sch-today" class="btn">This week</button>
-            <button type="button" id="sch-next" class="btn">Next</button>
+            <button type="button" id="local-prev" class="btn">Previous</button>
+            <button type="button" id="local-today" class="btn">This week</button>
+            <button type="button" id="local-next" class="btn">Next</button>
           </div>
-          <h2 id="sch-title" class="toolbar-title"></h2>
-          <button type="button" id="sch-add" class="btn primary">Add shift</button>
+          <h2 id="local-title" class="toolbar-title"></h2>
+          <button type="button" id="local-add" class="btn primary">Add event</button>
         </div>
-        <div id="sch-grid" class="sch-grid"></div>
-        <p id="sch-status" class="muted"></p>
+        <h3>Upcoming</h3>
+        <p id="local-error" class="js-events-error error" hidden></p>
+        <ul id="local-upcoming" class="list"></ul>
+        <h3>Week</h3>
+        <div id="local-grid" class="cal-grid"></div>
+        <p id="local-status" class="muted"></p>
       </section>
 
       <section id="view-members" class="view" hidden>
@@ -397,7 +421,7 @@
     </dialog>
 
     <dialog id="event-dialog">
-      <form id="event-form" method="dialog">
+      <form id="event-form">
         <h2 id="event-dialog-title">Add event</h2>
         <label>Title
           <input id="event-title" type="text" required maxlength="120" autocomplete="off">
@@ -463,6 +487,7 @@
   <script src="js/members.js"></script>
   <script src="js/schedules.js"></script>
   <script src="js/events.js"></script>
+  <script src="js/localcal.js"></script>
   <script src="js/calprefs.js"></script>
   <script src="js/mailfilters.js"></script>
   <script src="js/calendar.js"></script>

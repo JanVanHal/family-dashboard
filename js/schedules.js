@@ -255,7 +255,9 @@ const SCHEDULES = (function () {
   }
 
   function bind() {
-    document.getElementById("sch-prev").addEventListener("click", function () { move(-7); });
+    const prev = document.getElementById("sch-prev");
+    if (!prev) return;
+    prev.addEventListener("click", function () { move(-7); });
     document.getElementById("sch-next").addEventListener("click", function () { move(7); });
     document.getElementById("sch-today").addEventListener("click", function () {
       anchor = TIME.todayIso();

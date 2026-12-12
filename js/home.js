@@ -1,7 +1,10 @@
-/* Today in Bangkok: clock, events, and who is working. */
+/* Today: two clocks, Google plus local events, and today's local events. */
 const HOME = (function () {
+  const SIZE_KEY = "family-dashboard-clock-size";
+  const SIZES = ["small", "medium", "large", "xlarge"];
   let timer = null;
   let shownIso = "";
+  let clockSize = "small";
 
   function fill(id, emptyText, rows) {
     const list = document.getElementById(id);
@@ -49,44 +52,56 @@ const HOME = (function () {
     return item;
   }
 
-  function shiftRow(shift, iso) {
-    const member = MEMBERS.byId(shift.memberId);
-    const item = document.createElement("li");
-    const swatch = document.createElement("span");
-    swatch.className = "swatch";
-    swatch.style.background = member ? member.colour : "#8a817a";
-    const body = document.createElement("div");
-    const title = document.createElement("div");
-    title.className = "item-title";
-    title.textContent = member ? MEMBERS.named(member) : "Former member";
-    const meta = document.createElement("div");
-    meta.className = "item-meta";
-    let text = shift.start + "–" + shift.end + " " + TIME.zoneLabel();
-    if (member && member.brussels) {
-      const endIso = TIME.shiftEndIso(iso, shift.start, shift.end);
-      text += " · Brussels " + TIME.brusselsLabel(iso, shift.start) + "–" + TIME.brusselsLabel(endIso, shift.end);
-    }
-    meta.textContent = text;
-    body.append(title, meta);
-    item.append(swatch, body);
-    return item;
+  function paintLocal(iso) {
+    const rows = window.EVENTS ? EVENTS.onDay(iso).map(eventRow) : [];
+    fill("today-local", "No local events today.", rows);
   }
 
-  function paintShifts(iso) {
-    const rows = SCHEDULES.shiftsOn(iso).map(function (shift) { return shiftRow(shift, iso); });
-    fill("today-shifts", "No one is scheduled to work today.", rows);
+  function setTodayError(message) {
+    const el = document.getElementById("today-events-error");
+    if (!el) return;
+    el.hidden = !message;
+    el.textContent = message || "";
   }
 
   async function paintEvents(iso) {
-    const events = await CALENDAR.eventsForDay(iso);
-    fill("today-events", "No events today.", events.map(eventRow));
+    try {
+      const result = await CALENDAR.eventsForDay(iso);
+      const events = result && result.events ? result.events : [];
+      fill("today-events", "No events today.", events.map(eventRow));
+      setTodayError(result && result.error ? result.error + " Local events are still shown." : "");
+    } catch (err) {
+      const local = window.EVENTS ? EVENTS.onDay(iso) : [];
+      fill("today-events", local.length ? "" : "No events today.", local.map(eventRow));
+      setTodayError(err.message || "Could not load today's events.");
+      if (err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
+    }
   }
 
   function paintClock() {
-    const clock = TIME.clock(new Date());
-    document.getElementById("clock-time").textContent = clock.time;
-    document.getElementById("clock-date").textContent = clock.date;
-    return clock.iso;
+    const faces = TIME.clocks(new Date());
+    document.getElementById("clock-time").textContent = faces.local.time;
+    document.getElementById("clock-date").textContent = faces.local.date;
+    const amTime = document.getElementById("clock-amsterdam");
+    const amDate = document.getElementById("clock-amsterdam-date");
+    if (amTime) amTime.textContent = faces.amsterdam.time;
+    if (amDate) amDate.textContent = faces.amsterdam.date;
+    return faces.local.iso;
+  }
+
+  function applyClockSize(size) {
+    const next = SIZES.indexOf(size) >= 0 ? size : "small";
+    clockSize = next;
+    const card = document.getElementById("clock-card");
+    if (card) {
+      SIZES.forEach(function (name) { card.classList.remove("clock-size-" + name); });
+      card.classList.add("clock-size-" + next);
+    }
+    document.querySelectorAll("[data-clock-size]").forEach(function (button) {
+      const on = button.getAttribute("data-clock-size") === next;
+      button.classList.toggle("is-active", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
   }
 
   function paintSummaries() {
@@ -98,7 +113,7 @@ const HOME = (function () {
   }
 
   async function refresh(iso) {
-    paintShifts(iso);
+    paintLocal(iso);
     paintSummaries();
     await paintEvents(iso);
   }
@@ -114,7 +129,9 @@ const HOME = (function () {
       const iso = paintClock();
       if (iso !== shownIso) {
         shownIso = iso;
-        refresh(iso).catch(function () {});
+        refresh(iso).catch(function (err) {
+          setTodayError(err.message || "Could not refresh today.");
+        });
       }
     }, 1000);
   }
@@ -126,27 +143,48 @@ const HOME = (function () {
   }
 
   function bind() {
-    document.addEventListener("shifts-changed", function () {
-      if (shownIso) paintShifts(shownIso);
+    try {
+      clockSize = localStorage.getItem(SIZE_KEY) || "small";
+    } catch (err) {
+      clockSize = "small";
+    }
+    applyClockSize(clockSize);
+    document.querySelectorAll("[data-clock-size]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        applyClockSize(button.getAttribute("data-clock-size"));
+        try { localStorage.setItem(SIZE_KEY, clockSize); } catch (err) { /* private mode */ }
+      });
     });
     document.addEventListener("family-data", function () {
       if (shownIso && AUTH.getToken()) {
-        paintShifts(shownIso);
-        paintEvents(shownIso).catch(function () {});
+        paintLocal(shownIso);
+        paintEvents(shownIso).catch(function (err) {
+          setTodayError(err.message || "Could not load today's events.");
+        });
       }
     });
     document.addEventListener("family-events", function () {
-      if (shownIso && AUTH.getToken()) paintEvents(shownIso).catch(function () {});
+      if (!shownIso || !AUTH.getToken()) return;
+      paintLocal(shownIso);
+      paintEvents(shownIso).catch(function (err) {
+        setTodayError(err.message || "Could not load today's events.");
+      });
     });
     document.addEventListener("calendars-changed", function () {
-      if (shownIso && AUTH.getToken()) paintEvents(shownIso).catch(function () {});
+      if (shownIso && AUTH.getToken()) {
+        paintEvents(shownIso).catch(function (err) {
+          setTodayError(err.message || "Could not load today's events.");
+        });
+      }
     });
     document.addEventListener("place-changed", function (event) {
       if (event.detail && !event.detail.clock) return;
       const iso = paintClock();
       if (!AUTH.getToken()) return;
       shownIso = iso;
-      refresh(iso).catch(function () {});
+      refresh(iso).catch(function (err) {
+        setTodayError(err.message || "Could not refresh today.");
+      });
     });
   }
 

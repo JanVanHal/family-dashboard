@@ -100,6 +100,21 @@ const SHEETS = (function () {
       });
       return;
     }
+    const occupied = row.some(function (cell) { return String(cell || "").trim() !== ""; });
+    const headerRow = String(row[0] || "").trim().toLowerCase() === "id";
+    if (occupied && !headerRow) {
+      const id = await sheetNumericId(title);
+      await request(":batchUpdate", {
+        method: "POST",
+        body: {
+          requests: [{
+            insertDimension: {
+              range: { sheetId: id, dimension: "ROWS", startIndex: 0, endIndex: 1 }
+            }
+          }]
+        }
+      });
+    }
     await request("/values/" + encodeURIComponent(title + "!A1") + "?valueInputOption=RAW", {
       method: "PUT",
       body: { values: [headers] }
@@ -115,7 +130,7 @@ const SHEETS = (function () {
     const names = Object.keys(TABS);
     for (let i = 0; i < names.length; i += 1) {
       const name = names[i];
-      const required = name === "members" || name === "schedules";
+      const required = name === "members" || name === "schedules" || name === "events";
       try {
         await ensureTab(name, existing);
         existing[name] = true;
@@ -132,11 +147,25 @@ const SHEETS = (function () {
 
   function rowsToObjects(values, headers) {
     const table = values || [];
-    if (table.length < 2) return [];
-    return table.slice(1).map(function (row, index) {
-      const item = { _row: index + 2 };
+    if (!table.length) return [];
+    const first = table[0] || [];
+    const headerHit = headers.every(function (name, i) {
+      return String(first[i] == null ? "" : first[i]).trim() === name;
+    });
+    const start = headerHit ? 1 : 0;
+    const indexOf = {};
+    if (headerHit) {
+      first.forEach(function (cell, i) {
+        const key = String(cell == null ? "" : cell).trim();
+        if (key && indexOf[key] == null) indexOf[key] = i;
+      });
+    }
+    return table.slice(start).map(function (row, index) {
+      const item = { _row: start + index + 1 };
       headers.forEach(function (key, i) {
-        item[key] = row[i] != null ? String(row[i]) : "";
+        const col = headerHit && indexOf[key] != null ? indexOf[key] : i;
+        const cell = row[col];
+        item[key] = cell != null ? String(cell) : "";
       });
       return item;
     }).filter(function (item) {
@@ -144,9 +173,12 @@ const SHEETS = (function () {
     });
   }
 
-  async function read(tab) {
+  async function read(tab, options) {
     const headers = TABS[tab];
-    const data = await request("/values/" + encodeURIComponent(tab + "!A:Z"));
+    if (!headers) throw new Error("Unknown sheet tab: " + tab);
+    let path = "/values/" + encodeURIComponent(tab + "!A:Z");
+    if (options && options.unformatted) path += "?valueRenderOption=UNFORMATTED_VALUE";
+    const data = await request(path);
     return rowsToObjects(data.values, headers);
   }
 
@@ -173,8 +205,10 @@ const SHEETS = (function () {
   }
 
   async function append(tab, values) {
+    const width = Math.max((TABS[tab] || []).length, values.length, 1);
+    const range = tab + "!A:" + columnName(width - 1);
     await request(
-      "/values/" + encodeURIComponent(tab + "!A1") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+      "/values/" + encodeURIComponent(range) + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
       { method: "POST", body: { values: [values] } }
     );
   }

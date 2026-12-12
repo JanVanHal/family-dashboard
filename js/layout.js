@@ -1,7 +1,7 @@
 /* Home section order and collapsed state, saved on this browser only. */
 const LAYOUT = (function () {
   const KEY = "family-dashboard-home-layout";
-  const ORDER = ["events", "shifts", "weather", "chores", "todos", "meals", "messages", "mail"];
+  const ORDER = ["events", "local", "weather", "chores", "todos", "meals", "messages", "mail"];
 
   let drag = null;
 
@@ -71,7 +71,8 @@ const LAYOUT = (function () {
     const order = [];
     const source = saved && Array.isArray(saved.order) ? saved.order : [];
     source.forEach(function (id) {
-      if (byId[id] && order.indexOf(id) === -1) order.push(id);
+      const key = id === "shifts" ? "local" : id;
+      if (byId[key] && order.indexOf(key) === -1) order.push(key);
     });
     ORDER.forEach(function (id) {
       if (byId[id] && order.indexOf(id) === -1) order.push(id);
@@ -79,7 +80,8 @@ const LAYOUT = (function () {
     order.forEach(function (id) { root.append(byId[id]); });
     const collapsed = saved && saved.collapsed && typeof saved.collapsed === "object" ? saved.collapsed : {};
     order.forEach(function (id) {
-      setCollapsed(byId[id], !!collapsed[id]);
+      const wasShift = id === "local" && collapsed.shifts;
+      setCollapsed(byId[id], !!collapsed[id] || !!wasShift);
     });
   }
 

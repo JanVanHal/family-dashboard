@@ -164,19 +164,16 @@
 
   function noteError(err) {
     const text = friendlySheet(err);
-    ["member-status", "sch-status", "cal-status", "mail-status", "shop-status", "chore-status", "todo-status", "msg-status", "meal-status", "info-status"].forEach(function (id) {
+    ["member-status", "local-status", "cal-status", "mail-status", "shop-status", "chore-status", "todo-status", "msg-status", "meal-status", "info-status"].forEach(function (id) {
       const el = document.getElementById(id);
       if (!el) return;
       el.textContent = text;
       el.className = "error";
     });
-    if (view === "home") {
-      const list = document.getElementById("today-shifts");
-      list.replaceChildren();
-      const item = document.createElement("li");
-      item.textContent = text;
-      list.append(item);
-    }
+    document.querySelectorAll(".js-events-error").forEach(function (el) {
+      el.hidden = false;
+      el.textContent = text;
+    });
   }
 
   async function signedIn() {
@@ -245,6 +242,7 @@
     SCHEDULES.bind();
     CALENDAR.bind();
     EVENTS.bind();
+    LOCALCAL.bind();
     CALPREFS.bind();
     MAILFILTERS.bind();
     GMAIL.bind();
@@ -278,6 +276,7 @@
             else noteError(err);
           });
         }
+        if (view === "schedules") LOCALCAL.render();
         const openers = {
           mail: GMAIL,
           shopping: SHOPPING,
