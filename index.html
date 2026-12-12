@@ -36,16 +36,34 @@
       <button type="button" class="nav-btn" data-view="messages" title="Message board">Board</button>
       <button type="button" class="nav-btn" data-view="meals">Meals</button>
       <button type="button" class="nav-btn" data-view="info">Info</button>
+      <button type="button" class="nav-btn" data-view="settings">Settings</button>
     </nav>
 
     <main id="main">
       <section id="view-setup" class="view" hidden>
         <article class="card setup-card">
           <div id="weather-setup" class="weather-slot weather-inline">Loading weather for Chiang Rai…</div>
-          <h2>Almost ready</h2>
-          <p id="setup-message">This dashboard needs a quick setup before anyone can sign in.</p>
-          <ol id="setup-steps"></ol>
-          <p class="muted">See README.md for the full steps. The Google Client ID is not a secret; leave it empty in the public repo until you fill it in.</p>
+          <h2>Google setup</h2>
+          <p>Paste the Google OAuth Client ID and the Google Sheet ID for this family.</p>
+          <p class="muted">How to get them is in the README.</p>
+          <form id="setup-form" class="setup-form">
+            <label>Google OAuth Client ID
+              <input id="setup-client" type="text" autocomplete="off" spellcheck="false" required>
+            </label>
+            <label>Google Sheet ID
+              <input id="setup-sheet" type="text" autocomplete="off" spellcheck="false" required>
+            </label>
+            <div class="setup-actions">
+              <button type="submit" class="btn primary">Save</button>
+            </div>
+          </form>
+          <div id="setup-after" class="setup-actions" hidden>
+            <button type="button" id="setup-copy" class="btn">Copy family link</button>
+            <button type="button" id="setup-signin" class="btn primary" hidden>Sign in with Google</button>
+          </div>
+          <p id="setup-status" class="muted"></p>
+          <p id="setup-copy-status" class="muted" hidden></p>
+          <p id="setup-error" class="error" hidden></p>
         </article>
       </section>
 
@@ -228,6 +246,19 @@
         <ul id="info-list" class="list"></ul>
         <p id="info-status" class="muted"></p>
       </section>
+
+      <section id="view-settings" class="view" hidden>
+        <article class="card">
+          <h2>Google setup</h2>
+          <div id="google-setup-status"></div>
+          <div class="setup-actions">
+            <button type="button" id="settings-change" class="btn">Change</button>
+            <button type="button" id="settings-copy" class="btn">Copy family link</button>
+            <button type="button" id="settings-clear" class="btn danger">Clear</button>
+          </div>
+          <p id="settings-copy-status" class="muted" hidden></p>
+        </article>
+      </section>
     </main>
 
     <dialog id="shift-dialog">
@@ -284,6 +315,7 @@
   </div>
 
   <script src="js/config.js"></script>
+  <script src="js/settings.js"></script>
   <script src="js/time.js"></script>
   <script src="js/sheets.js"></script>
   <script src="js/auth.js"></script>

@@ -384,3 +384,7 @@ input[type="color"] { width: 72px; height: var(--tap); border: 0; background: tr
 @media (min-width: 1200px) {
   .meal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
+
+.setup-form { display: grid; gap: 12px; }
+.setup-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#google-setup-status { display: grid; gap: 4px; margin: 8px 0 12px; }

@@ -2,9 +2,9 @@
 
 A small home dashboard for Jan's family in Chiang Rai. It runs as a static site on GitHub Pages at https://janvanhal.github.io/family-dashboard/. There is no server. Each person signs in with their own Google account. Shared lists live in one Google Sheet.
 
-The clock uses Bangkok time (24-hour) and the week starts on Monday. Sign-in uses Google Identity Services in the browser. `js/config.js` holds `CLIENT_ID` and `SHEET_ID`. Both are empty in the repo until you fill them in. The client ID is not a secret. Never put a client secret, API key, or refresh token in this repo.
+The clock uses Bangkok time (24-hour) and the week starts on Monday. Sign-in uses Google Identity Services in the browser. `js/config.js` holds `CLIENT_ID` and `SHEET_ID`. Both are empty in the repo until you fill them in. Values saved in the browser win over that file. The client ID is not a secret. Never put a client secret, API key, or refresh token in this repo.
 
-Weather for Chiang Rai comes from Open-Meteo and needs no key. It shows before anyone signs in, including on the setup screen.
+Weather for Chiang Rai comes from Open-Meteo and needs no key. It shows before anyone signs in, including on the setup page.
 
 ## Set up Google
 
@@ -20,9 +20,17 @@ Weather for Chiang Rai comes from Open-Meteo and needs no key. It shows before a
 
 4. Create a Google Sheet. The ID is the long string in the sheet URL, between `/d/` and `/edit`. Share the sheet with every family member as Editor. The first sign-in creates any missing tabs and their header rows: `members`, `schedules`, `shopping`, `chores`, `todos`, `messages`, `meals`, and `info`. Tabs that already exist are kept, including the original member and schedule columns. You do not need to add those tabs yourself.
 
-5. Open `js/config.js`. Paste the client ID into `CLIENT_ID` and the sheet ID into `SHEET_ID`. Commit and push. Reload https://janvanhal.github.io/family-dashboard/. If either value is still empty, the page shows a setup note instead of a broken sign-in.
+5. Open `js/config.js`. Paste the client ID into `CLIENT_ID` and the sheet ID into `SHEET_ID`. Commit and push. Reload https://janvanhal.github.io/family-dashboard/. If either value is still empty, the setup page asks for them.
 
 Open the site from that GitHub Pages address. Google will refuse sign-in from a different origin. While the app is in Testing, each Google account must be on the test-user list.
+
+## Setup page and family link
+
+When this browser has no Client ID or Sheet ID, the setup page asks you to paste both and press Save. That stores them in this browser only. Saved values are used first. `js/config.js` is the fallback when nothing is saved.
+
+After saving, **Copy family link** copies https://janvanhal.github.io/family-dashboard/ with both values in the link. Open that link on another device. The dashboard saves the values in that browser, removes them from the address bar straight away, and continues to sign-in.
+
+Settings includes Google setup. It shows whether the values are set, with the Client ID shortened, and can change them, copy the family link, or clear the saved values. After a clear, the app uses `js/config.js` again, or the setup page when those are empty too.
 
 ## What it does
 

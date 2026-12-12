@@ -3,9 +3,11 @@
   const THEME_KEY = "family-dashboard-theme";
   const VIEWS = [
     "view-setup", "view-signin", "view-home", "view-calendar", "view-schedules", "view-members",
-    "view-mail", "view-shopping", "view-chores", "view-todos", "view-messages", "view-meals", "view-info"
+    "view-mail", "view-shopping", "view-chores", "view-todos", "view-messages", "view-meals", "view-info",
+    "view-settings"
   ];
   let view = "home";
+  let suppressPaint = false;
 
   function showOnly(id) {
     VIEWS.forEach(function (name) {
@@ -42,36 +44,103 @@
   function friendlySheet(err) {
     const message = (err && err.message) || "Could not open the family sheet.";
     if (/permission|forbidden|not found|404|403/i.test(message)) {
-      return "This Google account cannot edit the family sheet. In the sheet, use Share → Editor for this person, and check SHEET_ID in js/config.js. " + message;
+      return "This Google account cannot edit the family sheet. In the sheet, use Share → Editor for this person, and check the Sheet ID in Settings or js/config.js. " + message;
     }
     return message;
   }
 
-  function setupScreen(missing) {
+  function setupScreen() {
     document.getElementById("nav").hidden = true;
     document.getElementById("sign-out").hidden = true;
     document.getElementById("who").hidden = true;
-    const names = [];
-    if (missing.indexOf("CLIENT_ID") !== -1) names.push("CLIENT_ID");
-    if (missing.indexOf("SHEET_ID") !== -1) names.push("SHEET_ID");
-    document.getElementById("setup-message").textContent =
-      names.join(" and ") + " in js/config.js " + (names.length > 1 ? "are" : "is") +
-      " still empty. Fill " + (names.length > 1 ? "them" : "it") +
-      " in, then update the site. The page is waiting on purpose so a blank setting cannot fail halfway. The full click-by-click guide is in README.md.";
-    const steps = document.getElementById("setup-steps");
-    steps.replaceChildren();
-    [
-      "Create a Google Cloud project and turn on the Google Calendar API, Gmail API, and Google Sheets API.",
-      "On the OAuth consent screen choose External and Testing. Add the three scopes, then add every family Google account as a test user.",
-      "Create an OAuth client ID of type Web application. Set the authorised JavaScript origin to https://janvanhal.github.io.",
-      "Create a Google Sheet, copy the ID from the address bar, and share the sheet as Editor with every family member.",
-      "Paste the client ID and the sheet ID into js/config.js. The client ID is not a secret. Never put a client secret in the repo."
-    ].forEach(function (text) {
-      const item = document.createElement("li");
-      item.textContent = text;
-      steps.append(item);
-    });
+    HOME.stop();
+    SETTINGS.prepareSetup({ signIn: false, announce: "" });
     showOnly("view-setup");
+  }
+
+  function leaveSession() {
+    suppressPaint = true;
+    CALENDAR.reset();
+    GMAIL.clear();
+    HOME.stop();
+    AUTH.signOut();
+    suppressPaint = false;
+    document.getElementById("sign-out").hidden = true;
+    document.getElementById("who").hidden = true;
+  }
+
+  function editSetup() {
+    document.getElementById("nav").hidden = !AUTH.getProfile();
+    SETTINGS.prepareSetup({ signIn: false, announce: "" });
+    showOnly("view-setup");
+  }
+
+  function onSettings(event) {
+    if (event.type === "edit") {
+      editSetup();
+      return;
+    }
+    if (event.type === "signin") {
+      const messageBox = document.getElementById("setup-error");
+      messageBox.hidden = true;
+      suppressPaint = true;
+      AUTH.init().then(function () {
+        suppressPaint = false;
+        if (AUTH.getProfile()) {
+          paint();
+          return;
+        }
+        return AUTH.signIn();
+      }).catch(function (err) {
+        suppressPaint = false;
+        const text = err.message || "Sign-in did not finish.";
+        messageBox.hidden = false;
+        messageBox.textContent = text;
+        const authError = document.getElementById("auth-error");
+        authError.hidden = false;
+        authError.textContent = text;
+      });
+      return;
+    }
+    if (event.type === "save") {
+      if (event.changed && AUTH.getToken()) leaveSession();
+      if (!AUTH.getProfile()) {
+        document.getElementById("nav").hidden = true;
+        document.getElementById("sign-out").hidden = true;
+        document.getElementById("who").hidden = true;
+        HOME.stop();
+        SETTINGS.prepareSetup({
+          signIn: !AUTH.missingConfig().length,
+          announce: "Saved on this browser."
+        });
+        showOnly("view-setup");
+        return;
+      }
+      document.getElementById("nav").hidden = false;
+      SETTINGS.prepareSetup({ signIn: false, announce: "Saved on this browser." });
+      SETTINGS.paintCard();
+      showOnly("view-setup");
+      return;
+    }
+    if (event.type === "clear") {
+      if (event.changed && AUTH.getToken()) leaveSession();
+      if (AUTH.missingConfig().length) {
+        setupScreen();
+        return;
+      }
+      if (!AUTH.getProfile()) {
+        signedOut();
+        AUTH.init().catch(function (err) {
+          const error = document.getElementById("auth-error");
+          error.hidden = false;
+          error.textContent = err.message;
+        });
+        return;
+      }
+      SETTINGS.paintCard();
+      markNav(view);
+      showOnly("view-" + view);
+    }
   }
 
   function signedOut() {
@@ -109,6 +178,7 @@
     document.getElementById("auth-error").hidden = true;
     markNav(view);
     showOnly("view-" + view);
+    if (view === "settings") SETTINGS.paintCard();
     HOME.start();
     try {
       await MEMBERS.load();
@@ -141,9 +211,10 @@
   }
 
   function paint() {
+    if (suppressPaint) return;
     const missing = AUTH.missingConfig();
     if (missing.length) {
-      setupScreen(missing);
+      setupScreen();
       return;
     }
     if (!AUTH.getProfile()) signedOut();
@@ -164,6 +235,8 @@
     MEALS.bind();
     INFO.bind();
     HOME.bind();
+    SETTINGS.bind();
+    SETTINGS.subscribe(onSettings);
     document.querySelectorAll(".nav-btn").forEach(function (button) {
       button.addEventListener("click", function () {
         const next = button.getAttribute("data-view");
@@ -171,6 +244,7 @@
         view = next;
         markNav(view);
         showOnly("view-" + view);
+        if (view === "settings") SETTINGS.paintCard();
         if (view === "calendar") {
           CALENDAR.refresh().catch(function (err) {
             if (err.code === 401) document.dispatchEvent(new CustomEvent("auth-expired"));
@@ -223,7 +297,7 @@
     });
     AUTH.subscribe(paint);
     if (AUTH.missingConfig().length) {
-      setupScreen(AUTH.missingConfig());
+      setupScreen();
       return;
     }
     signedOut();
